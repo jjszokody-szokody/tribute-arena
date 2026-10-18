@@ -633,7 +633,7 @@ function startGame(opts={}){
  else if(!opts.keepArena){const b=ARENAS[Math.floor(Math.random()*ARENAS.length)];rebuildArena(b.id,(Math.random()*0xffffffff)|0);syncArenaSky();}
  else if(!worldBuilt){rebuildArena(arenaId,ARENA_SEED);syncArenaSky();}
  clearWorld();spawnItems();zoneR=R;time=0;hazT=rnd(25,50);hazActive=false;STORM_START=40;deaths=[];pendingReel=[];activeReel=[];allianceOn=true;winner=null;wasNight=isNight();stopAnthem();simMode=!!opts.sim;practice=!!opts.practice;survK=practice?.08:1;paused=false;homeActive=false;
- const pc=CHARS[sel];const pName=(custom.name||'').trim().slice(0,14)||pc.name;player=makeEnt({...pc,name:pName,look:charLook(pc),pers:'player'},true);ents.push(player);player.ghost=simMode;player.ally=TEAM;player.order='follow';player.netName=opts.myName||pName;player.ammo=(WEAPONS[player.weapon]&&WEAPONS[player.weapon].ammoN)||0;player.favor=34;onlyOneAnnounced=false;clearGifts();nextGiftT=practice?25:rnd(120,170);aidCd=0;sleeveMat.color.setHex((PALETTES[custom.palette]||PALETTES[0]).c);
+ const pc=CHARS[sel];const pName=(custom.name||'').trim().slice(0,14)||pc.name;player=makeEnt({...pc,name:pName,look:charLook(pc),pers:'player'},true);ents.push(player);player.ghost=simMode;player.lastCraft=null;try{localStorage.removeItem('ta_lastCraft');}catch(_){}player.ally=TEAM;player.order='follow';player.netName=opts.myName||pName;player.ammo=(WEAPONS[player.weapon]&&WEAPONS[player.weapon].ammoN)||0;player.favor=34;onlyOneAnnounced=false;clearGifts();nextGiftT=practice?25:rnd(120,170);aidCd=0;sleeveMat.color.setHex((PALETTES[custom.palette]||PALETTES[0]).c);
  const usedD=[pc.d],models=[pc.model];
  (opts.remotes||[]).forEach((r,k)=>{const c=CHARS[r.char]||CHARS[0];const e=makeEnt({...c,name:r.name||c.name,look:{model:c.model,scale:c.scale,acc:c.acc||'none',accC:c.accC,skin:c.skin,cloth:c.c,hair:c.hair},pers:'player',remote:true,conn:r.conn},false);e.ally=100+k;e.order='follow';e.inp={};r.ent=e;ents.push(e);usedD.push(c.d);models.push(c.model);});
  const names=FIRST.slice().sort(()=>Math.random()-.5);
@@ -1014,7 +1014,7 @@ function fortPromptAnswer(yes){const tree=fortPromptTree;hideFortPrompt();if(!tr
  if(countPlace(player,'treefort')>=1)return announce('You already have a tree fort');
  if(NET.role==='client'){netSend(NET.conn,{t:'fortBuild',x:tree.x,z:tree.z});return;}
  const need=recipeFor('treefort',player);if(!need||!takeMat(player,need))return announce('Missing materials for a tree fort');
- spawnPlaceable('treefort',tree.x,tree.z,player.dir,player,{tree});
+ noteCraft(player,'treefort');spawnPlaceable('treefort',tree.x,tree.z,player.dir,player,{tree});
  announce('🌳 Tree fort built in the canopy!');tone(380,.1,'triangle',.12,520);}
 {const el=$('fortPrompt');if(el){el.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;ev.preventDefault();ev.stopPropagation();fortPromptAnswer(b.dataset.f==='yes');});
   for(const evn of ['touchstart','mousedown'])el.addEventListener(evn,e=>{if(e.target.closest('button')){e.stopPropagation();}},{passive:true});}}
@@ -1379,7 +1379,7 @@ function hostOnData(c,m){const L=NET.lobby;let p=L.find(x=>x.conn===c);
  if(m.t==='hello'){if(!p){p={name:m.name,char:m.char|0,conn:c};L.push(p);}pushLobby();return;}
  if(m.t==='char'&&p){p.char=m.char|0;pushLobby();return;}
  if(m.t==='ping'){netSend(c,{t:'pong',ts:m.ts});return;}
- if(m.t==='camp'&&p&&p.ent){if(m.a==='wake')wakeUp(p.ent,'');else if(PLACE_CRAFTS.has(m.a))craftAndPlace(p.ent,m.a);else campAction(p.ent,m.a);return;}
+ if(m.t==='camp'&&p&&p.ent){if(m.a==='wake')wakeUp(p.ent,'');else if(m.a==='craftlast')craftLast(p.ent);else if(PLACE_CRAFTS.has(m.a))craftAndPlace(p.ent,m.a);else campAction(p.ent,m.a);return;}
  if(m.t==='place'&&p&&p.ent){const kind=m.kind;p.ent.heldPlace=null;
   if(m.campG||kind==='snare'||kind==='decoy'||kind==='alarm'){const c=myCampNear(p.ent,4.5);if(!c)return;if(kind==='snare'){c.snare=true;c.snareT=time+rnd(50,90);}if(kind==='decoy')c.decoy=true;if(kind==='alarm')c.alarm=true;campSet(c);return;}
   if(!PLACE_LIMITS[kind]&&kind!=='smoke')return;const tree=kind==='treefort'?nearestFortTree({x:m.x,z:m.z},4):null;spawnPlaceable(kind,m.x,m.z,m.dir||p.ent.dir,p.ent,{tree});return;}
@@ -1404,7 +1404,7 @@ function q(v,k=100){return Math.round(v*k)/k;}
 function hostTick(dt){NET.snapT-=dt;if(NET.snapT>0||!NET.conns.length)return;NET.snapT=1/12;
  const E=ents.map(e=>[q(e.x),q(e.z),q(e.y),q(e.dir),Math.round(e.hp),q(e.speed,10),e.alive?1:0,WI.indexOf(e.weapon),e.swing>.2?1:0,e.ally||0,e.flash>0?1:0]);
  const base={t:'s',time:q(time,10),zr:q(zoneR,10),e:E,a:animalSnap(),c:campSnap(),g:giftSnap(),p:placeSnap()};if(NET.sentVer!==itemsVer){base.items=items.map(i=>[i.id,i.type,q(i.x),q(i.z)]);NET.sentVer=itemsVer;}
- for(const p of NET.lobby.slice(1)){const e=p.ent;if(!e)continue;const c=allyCandidate(e);netSend(p.conn,{...base,me:{hu:Math.round(e.hunger),th:Math.round(e.thirst),cand:c?ents.indexOf(c):-1,order:e.order||'follow',wd:e.wood||0,mt:e.meat||0,sl:e.sleeping?1:0,kills:e.kills,ammo:e.ammo|0,bl:e.blocking?1:0,fv:Math.round(e.favor||0),sc:e.scrap|0,ch:e.charcoal|0,rs:e.resin|0,cl:e.cloth|0,fb:e.fiber|0,hd:e.hide|0,rp:e.rope|0}});}}
+ for(const p of NET.lobby.slice(1)){const e=p.ent;if(!e)continue;const c=allyCandidate(e);netSend(p.conn,{...base,me:{hu:Math.round(e.hunger),th:Math.round(e.thirst),cand:c?ents.indexOf(c):-1,order:e.order||'follow',wd:e.wood||0,mt:e.meat||0,sl:e.sleeping?1:0,kills:e.kills,ammo:e.ammo|0,bl:e.blocking?1:0,fv:Math.round(e.favor||0),sc:e.scrap|0,ch:e.charcoal|0,rs:e.resin|0,cl:e.cloth|0,fb:e.fiber|0,hd:e.hide|0,rp:e.rope|0,lc:e.lastCraft||''}});}}
 // ---- client side ----
 function clientOnData(m){
  if(m.t==='lobby'){NET.lobby=m.players;NET.code=m.code;renderLobby();return;}
@@ -1434,7 +1434,7 @@ function clientSnap(m){time=m.time;zoneR=m.zr;NET.lastSnap=performance.now();if(
   if(sw&&!e.netSw)playOnce(e.fig,w==='fists'?'punch':'slash',.5);e.netSw=sw;if(sw&&e===player)player.swing=.3;
   if((e.ally||0)!==ally){e.ally=ally;for(const o of ents)refreshTag(o);}});
  if(m.items){const keep=new Set(m.items.map(i=>i[0]));for(const it of items.slice())if(!keep.has(it.id)){scene.remove(it.m);items.splice(items.indexOf(it),1);}const have=new Set(items.map(i=>i.id));for(const [id,t,x,z] of m.items)if(!have.has(id))addItem(t,x,z,id);}
- if(m.me&&player){player.hunger=m.me.hu;player.thirst=m.me.th;NET.cand=m.me.cand;NET.order=m.me.order;player.kills=m.me.kills;player.wood=m.me.wd;player.meat=m.me.mt;if(m.me.ammo!=null)player.ammo=m.me.ammo;player.blocking=!!m.me.bl;player.blockHeld=player.blocking;if(m.me.fv!=null)player.favor=m.me.fv;if(m.me.sc!=null)player.scrap=m.me.sc;if(m.me.ch!=null)player.charcoal=m.me.ch;if(m.me.rs!=null)player.resin=m.me.rs;if(m.me.cl!=null)player.cloth=m.me.cl;if(m.me.fb!=null)player.fiber=m.me.fb;if(m.me.hd!=null)player.hide=m.me.hd;if(m.me.rp!=null)player.rope=m.me.rp;if(!m.me.sl&&player.sleeping)$('sleepOv').classList.add('hidden');player.sleeping=!!m.me.sl;}
+ if(m.me&&player){player.hunger=m.me.hu;player.thirst=m.me.th;NET.cand=m.me.cand;NET.order=m.me.order;player.kills=m.me.kills;player.wood=m.me.wd;player.meat=m.me.mt;if(m.me.ammo!=null)player.ammo=m.me.ammo;player.blocking=!!m.me.bl;player.blockHeld=player.blocking;if(m.me.fv!=null)player.favor=m.me.fv;if(m.me.sc!=null)player.scrap=m.me.sc;if(m.me.ch!=null)player.charcoal=m.me.ch;if(m.me.rs!=null)player.resin=m.me.rs;if(m.me.cl!=null)player.cloth=m.me.cl;if(m.me.fb!=null)player.fiber=m.me.fb;if(m.me.hd!=null)player.hide=m.me.hd;if(m.me.rp!=null)player.rope=m.me.rp;if(m.me.lc!==undefined)player.lastCraft=m.me.lc||null;if(!m.me.sl&&player.sleeping)$('sleepOv').classList.add('hidden');player.sleeping=!!m.me.sl;}
  if(m.a)clientAnimals(m.a);if(m.c)clientCamps(m.c);if(m.g)clientGifts(m.g);if(m.p)clientPlaceables(m.p);
  updateCount();}
 function clientStep(dt){if(NET.lastSnap&&performance.now()-NET.lastSnap>20000){clientHostLeft();return;}const k=Math.min(1,dt*12);for(const e of ents){if(!e.net)continue;e.x+=(e.net.x-e.x)*k;e.z+=(e.net.z-e.z)*k;e.y+=(e.net.y-e.y)*k;let dd=e.net.dir-e.dir;dd=Math.atan2(Math.sin(dd),Math.cos(dd));e.dir+=dd*k;
@@ -1639,20 +1639,20 @@ function campAction(e,act){if(!e||!e.alive)return;const c=myCampNear(e,4.5);
  if(act==='build'){const why=campBlock(e);if(why)return say(e,why);e.wood-=WOOD_COST;const fx=Math.sin(e.dir),fz=Math.cos(e.dir);const had=!!e.camp;addCamp(e,e.x+fx*1.8,e.z+fz*1.8,e.dir+Math.PI);tutEvent&&e.isPlayer&&tutEvent('camp');return say(e,had?'New camp built – the old one was abandoned':'Camp built! Campfire, shelter & bedroll ready');}
  if(act==='raw'){if(eatMeat(e,false))say(e,'You eat raw meat (+15 hunger)');return;}
  if(act==='jerky'){if(!(e.jerky>0))return say(e,'No jerky');e.jerky--;e.hunger=Math.min(100,e.hunger+40);e.hp=Math.min(e.maxhp,e.hp+4);return say(e,'Ate jerky (+40 hunger)');}
- if(act==='torch'){if(!takeWood(e,2))return say(e,'Need 2 wood for a torch');e.torchUntil=Math.max(e.torchUntil||0,time)+180;return say(e,'🔥 Torch lit — warmth & light awhile (no campfire needed)');}
- if(act==='bandage'){const useCloth=(e.cloth||0)>0;if(!useCloth&&!takeWood(e,2))return say(e,'Need 2 wood or 1 cloth for a bandage');if(useCloth)e.cloth--;e.hp=Math.min(e.maxhp,e.hp+25);return say(e,useCloth?'🩹 Cloth bandage (+25 HP)':'🩹 Improvised bandage (+25 HP)');}
- if(act==='spear'){if(!takeWood(e,3))return say(e,'Need 3 wood for a spear');if(e.weapon!=='fists'&&e.weapon!=='shield'&&e.weapon!=='spear')addItem(e.weapon,e.x+.8,e.z+.8);e.weapon='spear';e.ammo=0;if(e.isPlayer)setWeaponModel();else if(!simMode)giveWeaponMesh(e.fig,'spear');return say(e,'Crafted a spear');}
- if(act==='arrows'){if(!takeWood(e,2))return say(e,'Need 2 wood for arrows');if(e.weapon==='bow'){e.ammo=(e.ammo||0)+6;return say(e,`Crafted arrows (🏹 ${e.ammo})`);}e.weapon='bow';e.ammo=6;if(e.isPlayer)setWeaponModel();else if(!simMode)giveWeaponMesh(e.fig,'bow');return say(e,'Crafted a bow & arrows');}
+ if(act==='torch'){if(!takeWood(e,2))return say(e,'Need 2 wood for a torch');e.torchUntil=Math.max(e.torchUntil||0,time)+180;noteCraft(e,act);return say(e,'🔥 Torch lit — warmth & light awhile (no campfire needed)');}
+ if(act==='bandage'){const useCloth=(e.cloth||0)>0;if(!useCloth&&!takeWood(e,2))return say(e,'Need 2 wood or 1 cloth for a bandage');if(useCloth)e.cloth--;e.hp=Math.min(e.maxhp,e.hp+25);noteCraft(e,act);return say(e,useCloth?'🩹 Cloth bandage (+25 HP)':'🩹 Improvised bandage (+25 HP)');}
+ if(act==='spear'){if(!takeWood(e,3))return say(e,'Need 3 wood for a spear');if(e.weapon!=='fists'&&e.weapon!=='shield'&&e.weapon!=='spear')addItem(e.weapon,e.x+.8,e.z+.8);e.weapon='spear';e.ammo=0;if(e.isPlayer)setWeaponModel();else if(!simMode)giveWeaponMesh(e.fig,'spear');noteCraft(e,act);return say(e,'Crafted a spear');}
+ if(act==='arrows'){if(!takeWood(e,2))return say(e,'Need 2 wood for arrows');if(e.weapon==='bow'){e.ammo=(e.ammo||0)+6;noteCraft(e,act);return say(e,`Crafted arrows (🏹 ${e.ammo})`);}e.weapon='bow';e.ammo=6;if(e.isPlayer)setWeaponModel();else if(!simMode)giveWeaponMesh(e.fig,'bow');noteCraft(e,act);return say(e,'Crafted a bow & arrows');}
  if(!c)return say(e,'Go back to your camp first');
  if(act==='cook'){if(!c.lit)return say(e,'Light the fire to cook');let n=0;while(e.meat>0&&e.hunger<96){eatMeat(e,true);n++;}return say(e,n?`Cooked & ate ${n} meat (+${n*55} hunger)`:e.meat?'You are not hungry':'No raw meat to cook');}
  if(act==='fire'){c.lit=!c.lit;campSet(c);return say(e,c.lit?'You light the campfire':'You stomp out the fire');}
- if(act==='snare'){if(c.snare)return say(e,'Snare already set');if(!takeWood(e,1))return say(e,'Need 1 wood');c.snare=true;c.snareT=time+rnd(50,90);campSet(c);return say(e,'Snare set – check back later');}
- if(act==='rack'){if(c.rack)return say(e,'Drying rack already built');if(!takeWood(e,3))return say(e,'Need 3 wood');c.rack=true;campSet(c);return say(e,'🥩 Drying rack built — hang raw meat to make jerky');}
+ if(act==='snare'){if(c.snare)return say(e,'Snare already set');if(!takeWood(e,1))return say(e,'Need 1 wood');c.snare=true;c.snareT=time+rnd(50,90);campSet(c);noteCraft(e,act);return say(e,'Snare set – check back later');}
+ if(act==='rack'){if(c.rack)return say(e,'Drying rack already built');if(!takeWood(e,3))return say(e,'Need 3 wood');c.rack=true;campSet(c);noteCraft(e,act);return say(e,'🥩 Drying rack built — hang raw meat to make jerky');}
  if(act==='dry'){if(!c.rack)return say(e,'Build a drying rack first');if(!(e.meat>0))return say(e,'No raw meat');if(c.rackMeat>=2)return say(e,'Rack is full');e.meat--;c.rackMeat++;if(c.rackMeat===1)c.rackT=time+40;return say(e,`Hung meat to dry (${c.rackMeat}/2)`);}
- if(act==='collector'){if(c.collector)return say(e,'Already have a collector');if(!takeWood(e,2))return say(e,'Need 2 wood');c.collector=true;c.collectorT=time+rnd(35,55);campSet(c);return say(e,arenaId==='tundra'?'❄ Snow-melt pot set':'🌧 Rain collector set');}
- if(act==='lean'){if(c.leanUp)return say(e,'Lean-to already upgraded');if(!takeWood(e,4))return say(e,'Need 4 wood');c.leanUp=true;campSet(c);return say(e,'⛺ Upgraded lean-to — better rest regen');}
- if(act==='alarm'){if(c.alarm)return say(e,'Tripwire already set');if(!takeWood(e,2))return say(e,'Need 2 wood');c.alarm=true;campSet(c);return say(e,'🔔 Alarm tripwire set around camp');}
- if(act==='decoy'){if(c.decoy)return say(e,'Scarecrow already placed');if(!takeWood(e,2))return say(e,'Need 2 wood');if(!(e.meat>0))return say(e,'Need 1 raw meat for bait');e.meat--;c.decoy=true;campSet(c);return say(e,'Scarecrow decoy placed — may distract predators');}
+ if(act==='collector'){if(c.collector)return say(e,'Already have a collector');if(!takeWood(e,2))return say(e,'Need 2 wood');c.collector=true;c.collectorT=time+rnd(35,55);campSet(c);noteCraft(e,act);return say(e,arenaId==='tundra'?'❄ Snow-melt pot set':'🌧 Rain collector set');}
+ if(act==='lean'){if(c.leanUp)return say(e,'Lean-to already upgraded');if(!takeWood(e,4))return say(e,'Need 4 wood');c.leanUp=true;campSet(c);noteCraft(e,act);return say(e,'⛺ Upgraded lean-to — better rest regen');}
+ if(act==='alarm'){if(c.alarm)return say(e,'Tripwire already set');if(!takeWood(e,2))return say(e,'Need 2 wood');c.alarm=true;campSet(c);noteCraft(e,act);return say(e,'🔔 Alarm tripwire set around camp');}
+ if(act==='decoy'){if(c.decoy)return say(e,'Scarecrow already placed');if(!takeWood(e,2))return say(e,'Need 2 wood');if(!(e.meat>0))return say(e,'Need 1 raw meat for bait');e.meat--;c.decoy=true;campSet(c);noteCraft(e,act);return say(e,'Scarecrow decoy placed — may distract predators');}
  if(act==='rest'){if(inCombat(e))return say(e,'Not while in danger');e.sleeping=true;e.sleepHp=e.hp;if(e.isPlayer&&!simMode){$('sleepOv').classList.remove('hidden');$('campMenu').classList.add('hidden');}return say(e,NET.role?'Resting… (health regenerates)':'Sleeping… time passes faster');}}
 function sleepTick(e,dt){const c=myCampNear(e,6);if(!c){wakeUp(e,'');return false;}if(e.bedroll){e.hp=Math.min(e.maxhp,e.hp+dt*.6);e.sleepHp=Math.max(e.sleepHp||0,e.hp);}
  if(e.hp<e.sleepHp-1)return wakeUp(e,'You were attacked!'),false;
@@ -1737,6 +1737,45 @@ const GEAR_FX={
  snowshoes:e=>{e.snowshoes=1;return arenaId==='tundra'?'❄ Snowshoes — faster on snow':'Snowshoes (best in tundra)';},
  sandals:e=>{e.sandals=1;return '👡 Sandals — slightly faster'+(arenaId==='desert'?' on sand':'');},
  parchment:e=>{e.parchment=1;return '🗺 Map parchment — animals & your builds shown on map';}};
+
+const CRAFT_NAMES={rope:'Rope',weave:'Cloth',tan:'Cloth',makescrap:'Scrap ×2',char:'Charcoal',poison:'Poison tip',gate:'Reinforced gate',barrel:'Water barrel',backpack:'Backpack',bowcraft:'Bow',quiver:'Quiver',armor:'Leather armor',waterskin:'Waterskin',bedroll:'Bedroll',rod:'Fishing rod',shieldc:'Wooden shield',herbs:'Herbal medicine',raincloak:'Rain cloak',snowshoes:'Snowshoes',sandals:'Sandals',parchment:'Map parchment',torch:'Hand torch',bandage:'Bandage',spear:'Spear',arrows:'Bow & arrows',snare:'Snare',rack:'Drying rack',collector:'Collector',lean:'Lean-to upgrade',alarm:'Tripwire alarm',decoy:'Scarecrow decoy',dynamite:'Dynamite',smoke:'Smoke bomb'};
+const CRAFT_ONEOFF={backpack:'backpack',armor:'armor',waterskin:'waterskin',bedroll:'bedroll',rod:'rod',snowshoes:'snowshoes',sandals:'sandals',parchment:'parchment',quiver:'quiverC'};
+function craftName(kind){return CRAFT_NAMES[kind]||PLACE_LABEL[kind]||kind;}
+function noteCraft(e,kind){if(!e||!kind)return;e.lastCraft=kind;if(e.isPlayer){try{localStorage.setItem('ta_lastCraft',kind);}catch(_){}}}
+function lastCraftOf(e){if(!e)return null;if(e.lastCraft)return e.lastCraft;if(e.isPlayer){try{return localStorage.getItem('ta_lastCraft')||null;}catch(_){return null;}}return null;}
+function craftCostText(kind,e){const r=recipeFor(kind,e);if(r)return costLabel(kind,e);return {torch:'2 wood',bandage:'1 cloth or 2 wood',spear:'3 wood',arrows:'2 wood',snare:'1 wood',rack:'3 wood',collector:'2 wood',lean:'4 wood',alarm:'2 wood',decoy:'2 wood + 1 meat'}[kind]||'';}
+function craftRepeatReason(e,kind){
+ if(!e||!kind)return 'Craft something first';
+ const lim=PLACE_LIMITS[kind];if(lim!=null&&countPlace(e,kind)>=lim)return `Limit reached (${countPlace(e,kind)}/${lim})`;
+ if(CRAFT_ONEOFF[kind]&&e[CRAFT_ONEOFF[kind]])return 'Already have it';
+ if(kind==='rope'&&(e.rope||0)>=6)return 'Rope full (6)';
+ if((kind==='weave'||kind==='tan')&&(e.cloth||0)>=CLOTH_MAX)return `Cloth full (${CLOTH_MAX})`;
+ if(kind==='makescrap'&&(e.scrap||0)>=8)return 'Scrap full (8)';
+ if(kind==='char'){if((e.charcoal||0)>=8)return 'Charcoal full (8)';const c=myCampNear(e,4.5);if(!c||!c.lit)return 'Need a lit campfire';}
+ if(kind==='poison'&&(e.poisonCoat||0)>0)return 'Blades already poisoned';
+ if(kind==='gate'||kind==='barrel'){const c=myCampNear(e,4.5);if(!c)return 'Need your camp nearby';if(kind==='gate'&&c.gate)return 'Gate already built';if(kind==='barrel'&&c.barrel)return 'Barrel already built';}
+ if(kind==='treefort'){if(countPlace(e,'treefort')>=1)return 'Already have a tree fort';if(!nearestFortTree(e,7)&&!myCampNear(e,5))return 'Need a large tree or camp nearby';}
+ const r=recipeFor(kind,e);
+ if(r){if(r.knife&&!(e.weapon==='knife'||e.weapon==='throwknife'||e.weapon==='spknife'))return 'Need a knife (or scrap)';const miss=[];for(const k of ['wood','scrap','charcoal','cloth','resin','fiber','hide','rope','meat'])if(r[k]&&(e[k]||0)<r[k])miss.push(`${r[k]-(e[k]||0)} more ${k}`);if(miss.length)return 'Need '+miss.join(', ');return canCraftKind(e,kind)?'':'Requirements not met';}
+ const c=myCampNear(e,4.5),w=e.wood||0;
+ const needWood=n=>w>=n?'':`Need ${n-w} more wood`;
+ if(kind==='torch')return needWood(2);
+ if(kind==='bandage')return (e.cloth||0)>0||w>=2?'':'Need 1 cloth or 2 wood';
+ if(kind==='spear')return needWood(3);
+ if(kind==='arrows')return needWood(2);
+ if(kind==='snare'||kind==='rack'||kind==='collector'||kind==='lean'||kind==='alarm'||kind==='decoy'){
+  if(!c)return 'Need your camp nearby';
+  if(kind==='snare'&&c.snare)return 'Snare already set';if(kind==='rack'&&c.rack)return 'Rack already built';
+  if(kind==='collector'&&c.collector)return 'Collector already built';if(kind==='lean'&&c.leanUp)return 'Lean-to already upgraded';
+  if(kind==='alarm'&&c.alarm)return 'Alarm already set';if(kind==='decoy'&&c.decoy)return 'Scarecrow already placed';
+  const nw={snare:1,rack:3,collector:2,lean:4,alarm:2,decoy:2}[kind];const wr=needWood(nw);if(wr)return wr;
+  if(kind==='decoy'&&!(e.meat>0))return 'Need 1 raw meat';return '';}
+ return 'That item cannot be repeated';}
+function craftLastInfo(e){const kind=lastCraftOf(e);if(!kind)return {kind:null,label:'\u267b\ufe0f Craft last item again',enabled:false,reason:'Craft something first'};const reason=craftRepeatReason(e,kind);const cost=craftCostText(kind,e);return {kind,label:`\u267b\ufe0f Craft last item again: ${craftName(kind)}${cost?` (${cost})`:''}`,enabled:!reason,reason};}
+function craftLast(e){const kind=lastCraftOf(e);if(!kind){say(e,'Craft something first \u2014 then you can repeat it here');return false;}
+ const reason=craftRepeatReason(e,kind);if(reason){say(e,`Can't craft ${craftName(kind)} again \u2014 ${reason}`);return false;}
+ if(PLACE_CRAFTS.has(kind)){const ok=craftAndPlace(e,kind);return !!ok||!!placeMode;}
+ campAction(e,kind);return true;}
 function recipeFor(kind,e){
  if(kind==='beartrap'){if((e.scrap||0)>=1)return {wood:2,scrap:1};return {wood:3,knife:1};}
  if(kind==='fence')return {wood:2};
@@ -1895,14 +1934,14 @@ function craftAndPlace(e,kind){if(!canCraftKind(e,kind))return say(e,'Missing ma
  const need=recipeFor(kind,e);if(need.knife){if(!(e.weapon==='knife'||e.weapon==='throwknife'||e.weapon==='spknife'))return say(e,'Need a knife (or scrap) for the jaws');
   need.knifeUsed=e.weapon;if(e.weapon==='throwknife'&&(e.ammo|0)>0){e.ammo--;}else{e.weapon='fists';e.ammo=0;if(e.isPlayer)setWeaponModel();else if(!simMode)giveWeaponMesh(e.fig,null);}delete need.knife;}
  if(!takeMat(e,need))return say(e,'Missing materials');
- if(kind==='poison'){e.poisonCoat=5;return say(e,'☠ Blades poisoned (5 hits)');}
- if(kind==='char'){e.charcoal=Math.min(8,(e.charcoal||0)+1);return say(e,`Burned charcoal (⬛ ${e.charcoal})`);}
- if(GEAR_FX[kind]){const msg=GEAR_FX[kind](e);return say(e,msg);}
- if(kind==='weave'||kind==='tan'){e.cloth=Math.min(CLOTH_MAX,(e.cloth||0)+1);return say(e,`${kind==='weave'?'Wove fiber':'Tanned hide'} into cloth (🩹 ${e.cloth})`);}
- if(kind==='makescrap'){const room=Math.max(0,8-(e.scrap||0));const gain=Math.min(2,room);e.scrap=(e.scrap||0)+gain;return say(e,`Forged scrap from wood (⚙ ${e.scrap}`+(gain<2?', pack full':'')+`)`);}
- if(kind==='gate'){const c=myCampNear(e,4.5);if(!c){refundMat(e,need);return say(e,'Need camp');}c.gate=true;campSet(c);return say(e,'Reinforced gate added to camp');}
- if(kind==='barrel'){const c=myCampNear(e,4.5);if(!c){refundMat(e,need);return say(e,'Need camp');}c.barrel=true;if(!c.collector){c.collector=true;c.collectorT=time+20;}campSet(c);return say(e,'Water barrel installed — better water yield');}
- startPlaceMode(e,kind,need);return true;}
+ if(kind==='poison'){e.poisonCoat=5;noteCraft(e,kind);say(e,'☠ Blades poisoned (5 hits)');return true;}
+ if(kind==='char'){e.charcoal=Math.min(8,(e.charcoal||0)+1);noteCraft(e,kind);say(e,`Burned charcoal (⬛ ${e.charcoal})`);return true;}
+ if(GEAR_FX[kind]){const msg=GEAR_FX[kind](e);noteCraft(e,kind);say(e,msg);return true;}
+ if(kind==='weave'||kind==='tan'){e.cloth=Math.min(CLOTH_MAX,(e.cloth||0)+1);noteCraft(e,kind);say(e,`${kind==='weave'?'Wove fiber':'Tanned hide'} into cloth (🩹 ${e.cloth})`);return true;}
+ if(kind==='makescrap'){const room=Math.max(0,8-(e.scrap||0));const gain=Math.min(2,room);e.scrap=(e.scrap||0)+gain;noteCraft(e,kind);say(e,`Forged scrap from wood (⚙ ${e.scrap}`+(gain<2?', pack full':'')+`)`);return true;}
+ if(kind==='gate'){const c=myCampNear(e,4.5);if(!c){refundMat(e,need);return say(e,'Need camp');}c.gate=true;campSet(c);noteCraft(e,kind);say(e,'Reinforced gate added to camp');return true;}
+ if(kind==='barrel'){const c=myCampNear(e,4.5);if(!c){refundMat(e,need);return say(e,'Need camp');}c.barrel=true;if(!c.collector){c.collector=true;c.collectorT=time+20;}campSet(c);noteCraft(e,kind);say(e,'Water barrel installed — better water yield');return true;}
+ noteCraft(e,kind);startPlaceMode(e,kind,need);return true;}
 function placeSnap(){return placeables.filter(p=>!p.spent||p.kind==='beartrap'||p.kind==='treefort').map(p=>[p.id,p.kind,q(p.x),q(p.z),q(p.dir,10),ents.indexOf(p.owner),p.armed?1:0,+(p.fuse||0).toFixed(1),p.hp|0,p.deckY!=null?q(p.deckY,10):0,+(p.platR||0).toFixed(2)]);}
 function clientPlaceables(arr){const seen=new Set();for(const row of arr){const [id,kind,x,z,dir,oi,armed,fuse,hp,deckY=0,platR=0]=row;seen.add(id);let p=placeables.find(k=>k.id===id);
   if(!p){p=spawnPlaceable(kind,x,z,dir,ents[oi]||null,{id,fuse});}p.x=x;p.z=z;p.dir=dir;p.armed=!!armed;p.fuse=fuse;p.hp=hp;p.owner=ents[oi]||p.owner;
@@ -1913,12 +1952,12 @@ function clientPlaceables(arr){const seen=new Set();for(const row of arr){const 
 
 // UI
 let campCraftView=false;
-function campOptions(){const e=player;if(!e||!e.alive)return [];const c=myCampNear(e,4.5),o=[];const w=e.wood||0,m=e.meat||0;
+function campOptions(){const e=player;if(!e||!e.alive)return [];const c=myCampNear(e,4.5),o=[];const w=e.wood||0,m=e.meat||0;{const li=craftLastInfo(e);o.push(['craftlast',li.label+(isTouch?'':' · R'),li.enabled,li.reason]);}
  if(c){o.push(['cook',`🍖 Cook meat (${m})`,c.lit&&m>0]);o.push(['rest','💤 Rest / sleep',true]);o.push(['fire',c.lit?'🥾 Stomp out fire':'🔥 Light fire',true]);if(c.rack&&m>0)o.push(['dry',`🥩 Hang meat to dry (${c.rackMeat||0}/2)`,(c.rackMeat||0)<2]);}
  o.push(['build',(e.camp?'⛺ Move camp here':'⛺ Build camp')+` (${w}/${WOOD_COST} wood)`,w>=WOOD_COST]);
  if(m>0)o.push(['raw',`Eat raw meat (${m})`,true]);if((e.jerky||0)>0)o.push(['jerky',`Eat jerky (${e.jerky})`,true]);
  if(c)o.push(['craft','🛠 Craft…',true]);return o;}
-function craftOptions(){const e=player;if(!e||!e.alive)return [];const c=myCampNear(e,4.5),o=[];const w=e.wood||0,m=e.meat||0,cl=e.cloth||0,sc=e.scrap||0,ch=e.charcoal||0,rs=e.resin||0;
+function craftOptions(){const e=player;if(!e||!e.alive)return [];const c=myCampNear(e,4.5),o=[];const w=e.wood||0,m=e.meat||0,cl=e.cloth||0,sc=e.scrap||0,ch=e.charcoal||0,rs=e.resin||0;{const li=craftLastInfo(e);o.push(['craftlast',li.label+(isTouch?'':' · R'),li.enabled,li.reason]);}
  o.push(['torch',`🔥 Hand torch (2 wood)`,w>=2]);
  o.push(['bandage',cl>0?`🩹 Bandage (1 cloth)`:`🩹 Bandage (2 wood)`,cl>0||w>=2]);
  o.push(['spear',`🗡️ Spear (3 wood)`,w>=3]);
@@ -1980,15 +2019,21 @@ function toggleCampMenu(force){const el=$('campMenu');const show=force!==undefin
  if(document.pointerLockElement)document.exitPointerLock();
  const e=player,w=e?e.wood||0:0,m=e?e.meat||0:0,j=e?e.jerky||0:0,cl=e?e.cloth||0:0;
  if(campCraftView){const sc=e.scrap||0,ch=e.charcoal||0,rs=e.resin||0;
-  const rows=craftOptions().map(([k,t,en])=>`<button data-a="${k}" class="${en?'craft':''}${en?'':' off'}" ${en?'':'disabled'}>${t}</button>`).join('');
+  const rows=craftOptions().map(([k,t,en,rs])=>`<button data-a="${k}" title="${rs||''}" class="${en?'craft':''}${en?'':' off'}" ${en||k==='craftlast'?'':'disabled'}>${t}</button>`).join('');
   el.innerHTML=`<div class="campHead"><div class="ch">Craft</div><div class="cs">🪵 ${w} · 🍖 ${m}`+(j?` · 🥩 ${j}`:'')+(cl?` · 🩹 ${cl}`:'')+(sc?` · ⚙ ${sc}`:'')+(ch?` · ⬛ ${ch}`:'')+(rs?` · 🟤 ${rs}`:'')+(e.fiber?` · 🌾 ${e.fiber}`:'')+(e.hide?` · 🟫 ${e.hide}`:'')+(e.rope?` · 🪢 ${e.rope}`:'')+`</div><div class="campHint">Scroll for more recipes</div></div><div class="campScroll">${rows}</div><div class="campFade"></div><div class="campFoot"><button data-a="campback">← Back</button></div>`;
   el.classList.add('craftMode');}
- else{const rows=campOptions().map(([k,t,en])=>`<button data-a="${k}" ${en?'':'class="off"'} ${en?'':'disabled'}>${t}</button>`).join('');
+  else{const rows=campOptions().map(([k,t,en,rs])=>`<button data-a="${k}" title="${rs||''}" class="${en?'':'off'}" ${en||k==='craftlast'?'':'disabled'}>${t}</button>`).join('');
   el.innerHTML=`<div class="campHead"><div class="ch">Camp</div><div class="cs">🪵 ${w} · 🍖 ${m}`+(j?` · 🥩 ${j}`:'')+`</div></div><div class="campScroll">${rows}</div><div class="campFade"></div><div class="campFoot"><button data-a="close">✕ Close</button></div>`;
   el.classList.remove('craftMode');}
  el.classList.remove('hidden');bindCampScroll(el);campMenuScrollHint(el);}
 const PLACE_CRAFTS=new Set(['beartrap','fence','dynamite','smoke','caltrop','torchstake','gate','barrel','poison','char','makescrap','weave','tan','rope','backpack','bowcraft','armor','waterskin','bedroll','rod','shieldc','quiver','herbs','raincloak','snowshoes','sandals','parchment','birdsnare','spikepit','molotov','tripbomb','banner','watchtower','chest','whistle','treefort']);
 function cmdCamp(a){if(a==='close'){campCraftView=false;return toggleCampMenu(false);}
+ if(a==='craftlast'){const wasCraft=campCraftView;
+  if(NET.role==='client'){netSend(NET.conn,{t:'camp',a:'craftlast'});toggleCampMenu(false);campCraftView=false;if(wasCraft){campCraftView=true;toggleCampMenu(true);}return;}
+  const ok=craftLast(player);
+  if(!ok){toggleCampMenu(true);return;}
+  if(placeMode)return;
+  toggleCampMenu(false);campCraftView=false;if(wasCraft){campCraftView=true;toggleCampMenu(true);}return;}
  if(a==='craft'){campCraftView=true;return toggleCampMenu(true);}
  if(a==='campback'||a==='hint'){campCraftView=false;return toggleCampMenu(true);}
  const stay=campCraftView;toggleCampMenu(false);campCraftView=false;
@@ -2003,12 +2048,13 @@ for(const ev of ['touchstart','mousedown']){const ab=$('aidBtn');if(ab)ab.addEve
 addEventListener('keydown',e=>{if(!running||simMode)return;if(e.code==='KeyG')requestAid();});
 $('sleepOv').addEventListener('click',()=>{if(NET.role==='client'){netSend(NET.conn,{t:'camp',a:'wake'});$('sleepOv').classList.add('hidden');}else if(player)wakeUp(player,'');});
 addEventListener('keydown',e=>{if(!running||simMode)return;if(e.code==='KeyC')toggleCampMenu();});
+addEventListener('keydown',e=>{if(!running||simMode)return;const el=$('campMenu');if(e.code==='KeyR'&&el&&!el.classList.contains('hidden')){e.preventDefault();cmdCamp('craftlast');}});
 function campFlags(c){return (c.rack?1:0)|(c.collector?2:0)|(c.leanUp?4:0)|(c.alarm?8:0)|(c.decoy?16:0)|(c.gate?32:0)|(c.barrel?64:0);}
 function applyCampFlags(c,f){c.rack=!!(f&1);c.collector=!!(f&2);c.leanUp=!!(f&4);c.alarm=!!(f&8);c.decoy=!!(f&16);c.gate=!!(f&32);c.barrel=!!(f&64);}
 function campSnap(){return camps.map(c=>[c.id,ents.indexOf(c.owner),q(c.x),q(c.z),q(c.dir,10),c.lit?1:0,c.snare?1:0,campFlags(c),c.rackMeat|0]);}
 function clientCamps(arr){const seen=new Set();for(const row of arr){const [id,oi,x,z,dir,lit,sn,fl=0,rm=0]=row;seen.add(id);let c=camps.find(k=>k.id===id);const owner=ents[oi]||null;if(!c){if(owner)removeCamp(owner);c={id,owner,x,z,dir,lit:!!lit,snare:!!sn,rack:false,rackMeat:0,rackT:0,collector:false,collectorT:0,leanUp:false,alarm:false,alarmLast:0,decoy:false,gate:false,barrel:false,fig:campMesh()};c.fig.position.set(x,H(x,z),z);c.fig.rotation.y=dir;scene.add(c.fig);camps.push(c);if(owner)owner.camp=c;}c.lit=!!lit;c.snare=!!sn;c.rackMeat=rm|0;applyCampFlags(c,fl|0);campSet(c);}
  for(let i=camps.length-1;i>=0;i--)if(!seen.has(camps[i].id)){const c=camps[i];if(c.fig)scene.remove(c.fig);if(c.owner&&c.owner.camp===c)c.owner.camp=null;camps.splice(i,1);}}
-Object.assign(window.__game,{camps:()=>camps.map(c=>({id:c.id,owner:c.owner&&c.owner.name,x:+c.x.toFixed(1),z:+c.z.toFixed(1),lit:c.lit,snare:c.snare,rack:!!c.rack,collector:!!c.collector,leanUp:!!c.leanUp,alarm:!!c.alarm,decoy:!!c.decoy,rackMeat:c.rackMeat|0})),campAction:a=>campAction(player,a),campOptions,craftOptions,toggleCampMenu,craftAndPlace:(k)=>craftAndPlace(player,k),placeables:()=>placeables.map(p=>({id:p.id,kind:p.kind,x:+p.x.toFixed(1),z:+p.z.toFixed(1),armed:!!p.armed,fuse:+(p.fuse||0).toFixed(1),owner:p.owner&&p.owner.name,deckY:p.deckY!=null?+p.deckY.toFixed(2):null,platR:p.platR||null})),placeMode:()=>placeMode&&{kind:placeMode.kind,x:placeMode.x,z:placeMode.z},confirmPlace,cancelPlaceMode,startPlaceMode:(k)=>{const need=recipeFor(k,player);if(!need||!takeMat(player,need))return false;startPlaceMode(player,k,need);return true;},nearestPickablePlace:()=>nearestPickablePlace(player),pickupPlaceable:(id)=>{const p=placeables.find(x=>x.id===id);return p&&pickupPlaceable(player,p);},held:()=>player&&player.heldPlace,
+Object.assign(window.__game,{camps:()=>camps.map(c=>({id:c.id,owner:c.owner&&c.owner.name,x:+c.x.toFixed(1),z:+c.z.toFixed(1),lit:c.lit,snare:c.snare,rack:!!c.rack,collector:!!c.collector,leanUp:!!c.leanUp,alarm:!!c.alarm,decoy:!!c.decoy,rackMeat:c.rackMeat|0})),campAction:a=>campAction(player,a),campOptions,craftOptions,toggleCampMenu,craftAndPlace:(k)=>craftAndPlace(player,k),lastCraft:()=>lastCraftOf(player),craftLast:()=>craftLast(player),craftLastInfo:()=>craftLastInfo(player),placeables:()=>placeables.map(p=>({id:p.id,kind:p.kind,x:+p.x.toFixed(1),z:+p.z.toFixed(1),armed:!!p.armed,fuse:+(p.fuse||0).toFixed(1),owner:p.owner&&p.owner.name,deckY:p.deckY!=null?+p.deckY.toFixed(2):null,platR:p.platR||null})),placeMode:()=>placeMode&&{kind:placeMode.kind,x:placeMode.x,z:placeMode.z},confirmPlace,cancelPlaceMode,startPlaceMode:(k)=>{const need=recipeFor(k,player);if(!need||!takeMat(player,need))return false;startPlaceMode(player,k,need);return true;},nearestPickablePlace:()=>nearestPickablePlace(player),pickupPlaceable:(id)=>{const p=placeables.find(x=>x.id===id);return p&&pickupPlaceable(player,p);},held:()=>player&&player.heldPlace,
  setTime:t=>{time=t;},inv:()=>({wood:player.wood||0,meat:player.meat||0,jerky:player.jerky||0,cloth:player.cloth||0,scrap:player.scrap||0,charcoal:player.charcoal||0,resin:player.resin||0,fiber:player.fiber||0,hide:player.hide||0,rope:player.rope||0,armor:player.armor||0,backpack:!!player.backpack,poison:player.poisonCoat||0,torch:!!(player&&(player.torchUntil||0)>time),sleeping:!!player.sleeping,hp:Math.round(player.hp),hunger:Math.round(player.hunger)}),
  setInv:(o)=>{if(!player)return;if(o.wood!=null)player.wood=o.wood;if(o.meat!=null)player.meat=o.meat;if(o.jerky!=null)player.jerky=o.jerky;if(o.cloth!=null)player.cloth=o.cloth;if(o.scrap!=null)player.scrap=o.scrap;if(o.charcoal!=null)player.charcoal=o.charcoal;if(o.resin!=null)player.resin=o.resin;if(o.fiber!=null)player.fiber=o.fiber;if(o.hide!=null)player.hide=o.hide;if(o.rope!=null)player.rope=o.rope;if(o.charcoal!=null)player.charcoal=o.charcoal;},
  forceAlly:()=>{const e=ents.find(x=>x.alive&&!x.isPlayer&&!x.isDummy&&x.pers==='spar'&&(!x.ally||x.ally!==player.ally))||ents.find(x=>x.alive&&!x.isPlayer&&!x.isDummy&&(!x.ally||x.ally!==player.ally));if(!e)return null;joinTeam(e,player);updateAllyUI(true);return e.name;}});
