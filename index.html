@@ -104,6 +104,51 @@ button.big{font-size:20px;padding:12px 28px;margin:6px;border:0;border-radius:10
 .acard small{display:block;opacity:.75;font-size:12px;line-height:1.3}.acard .diff{display:inline-block;margin-top:6px;font-size:11px;padding:2px 8px;border-radius:8px;background:#0006;border:1px solid #886}
 #arenaSeed{font-size:13px;opacity:.85;margin:6px 0}
 #home{background:linear-gradient(#0006,#000a)}
+
+#lifeMenu button.mode,#lifeDist,#lifeCustom,#lifeStory{overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;justify-content:safe center}
+#lifeDistList{display:grid;grid-template-columns:1fr;gap:8px;width:min(560px,94vw);max-height:min(62vh,560px);overflow-y:auto;touch-action:pan-y;padding:2px 2px 12px;text-align:left}
+@media(min-width:700px){#lifeDistList{grid-template-columns:1fr 1fr}}
+.lifeCard{display:block;width:100%;text-align:left;border:2px solid #fff3;background:#1a1710e8;color:#fff;border-radius:12px;padding:10px 12px;cursor:pointer}
+.lifeCard:hover,.lifeCard:focus{border-color:#f5b942}
+.lifeCard.sel{border-color:#f5b942;background:#3a2c0e99}
+.lifeCard b{display:block;color:#f5b942;font-size:15px;margin-bottom:2px}
+.lifeCard .perk{color:#9fd8a8;font-size:12px;margin-top:4px}
+.lifeCard p{margin:0;font-size:12px;opacity:.88;line-height:1.35}
+#lifeCustom{padding-bottom:20px}
+#lifeCustom #preview{width:min(240px,70vw);height:min(210px,26vh)}
+#lifeForm{width:min(520px,94vw);text-align:left;font-size:13px}
+#lifeForm label{display:block;margin:8px 0 3px;opacity:.85}
+#lifeForm input[type=text]{width:100%;padding:8px;border-radius:8px;border:1px solid #665;background:#1a1510;color:#fff;font-size:16px}
+.lifeSw{display:flex;flex-wrap:wrap;gap:6px}
+.lifeSw button{width:28px;height:28px;border-radius:50%;border:2px solid #666;cursor:pointer;padding:0}
+.lifeSw button.sel{border-color:#f5b942;transform:scale(1.08)}
+.lifeBodies{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;max-height:28vh;overflow-y:auto}
+.lifeBodies button{border:2px solid #fff3;background:#0006;color:#fff;border-radius:8px;padding:8px 6px;cursor:pointer;font-size:11px}
+.lifeBodies button.sel{border-color:#f5b942;background:#3a2c0e99}
+.lifeStats{display:grid;gap:6px}
+.lifeStat{display:grid;grid-template-columns:86px 1fr auto;gap:8px;align-items:center}
+.lifeStat .bar{height:10px;background:#0007;border-radius:6px;overflow:hidden}
+.lifeStat .bar i{display:block;height:100%;background:linear-gradient(90deg,#c9a227,#f5b942);width:20%}
+.lifeStat button{width:32px;height:32px;border:0;border-radius:8px;background:#2f4a3a;color:#fff;font-weight:bold;font-size:16px;cursor:pointer}
+#lifePts{color:#f5b942;font-weight:bold;margin:4px 0 8px}
+#lifeHud{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 6px);z-index:8;background:#000c;border:1px solid #f5b94288;border-radius:12px;padding:6px 12px;font-size:12px;text-align:center;max-width:94vw;pointer-events:none}
+#lifeSheet,#lifeTalk{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 8px);z-index:14;width:min(440px,94vw);max-height:min(62vh,520px);overflow-y:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(165deg,rgba(28,36,30,.97),rgba(12,16,14,.95));border:2px solid #f5b942;border-radius:16px;padding:12px 14px 14px;color:#fff;box-shadow:0 10px 34px #000c}
+#lifeSheet h3,#lifeTalk h3{margin:0 0 6px;color:#f5b942;font-size:16px}
+#lifeSheet p,#lifeTalk p{margin:0 0 8px;font-size:14px;line-height:1.4}
+#lifeSheet button,#lifeTalk button,#lifeStory .acts button{display:block;width:100%;margin:6px 0 0;padding:11px 12px;border:0;border-radius:10px;background:#f5b942;color:#211;font-weight:bold;font-size:15px;cursor:pointer;text-align:left}
+#lifeSheet button.alt,#lifeTalk button.alt,#lifeStory .acts button.alt{background:#2f4a3a;color:#efe}
+#lifeSheet button.warn{background:#5a2a22;color:#fff}
+#lifeSkip{position:fixed;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 44px);z-index:16;padding:10px 14px;border-radius:20px;border:2px solid #fff7;background:#000a;color:#fff;font-weight:bold;cursor:pointer;display:none}
+#lifeStory{background:linear-gradient(#1a1020,#0a0806);z-index:24}
+#lifeStory .body{width:min(520px,94vw);font-size:15px;line-height:1.45;text-align:left;margin:8px auto 12px}
+#lifeStory .who{color:#f5b942;font-weight:bold;margin-bottom:4px}
+#lifeStory .acts{width:min(520px,94vw)}
+#lifeMini{width:min(440px,92vw);margin:10px auto;text-align:left}
+#lifeMini .track{position:relative;height:28px;background:#0008;border-radius:8px;border:1px solid #fff4;overflow:hidden}
+#lifeMini .ok{position:absolute;top:0;bottom:0;background:#2f6a3a99;border:1px solid #9fd8a8}
+#lifeMini .mark{position:absolute;top:0;bottom:0;width:6px;background:#f5b942;border-radius:2px}
+#lifeMini .score{text-align:center;margin-top:8px;color:#f5b942}
+
 button.mode{display:block;width:min(340px,86vw);margin:7px auto;padding:14px;font-size:22px}button.mode small{display:block;font-size:12px;font-weight:normal;opacity:.75}
 button.back{background:#444;color:#fff;font-size:15px;padding:8px 18px}
 #online .row{margin:6px 0;display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}#online input{font-size:18px;padding:8px;border-radius:8px;border:1px solid #886;background:#211;color:#fff}
@@ -137,7 +182,8 @@ button.back{background:#444;color:#fff;font-size:15px;padding:8px 18px}
 <div id="home" class="screen">
  <h1 style="font-size:clamp(34px,9vw,64px)">TRIBUTE ARENA</h1><div style="opacity:.85;margin-bottom:14px">Survive. Outlast. Be the last one standing.<br><span style="font-size:12px;opacity:.7">Every match rolls a random arena biome & layout</span></div>
  <button class="big mode" id="mPractice">🎯 PRACTICE<small>Learn the controls, no pressure</small></button>
- <button class="big mode" id="mSolo">⚔️ SOLO<small>You vs 23 AI tributes</small></button>
+ <button class="big mode" id="mSolo">⚔️ QUICK PLAY<small>Play by yourself — you vs 23 AI tributes</small></button>
+ <button class="big mode" id="mLife">🌾 LIFE IN PANEM<small>Live in a district, then face the reaping</small></button>
  <button class="big mode" id="mOnline">🌐 ONLINE<small>Play with friends (2–6)</small></button>
  <div id="qual" style="margin:6px 0;font-size:13px">Graphics: <button data-q="auto">Auto</button><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button></div>
  <div id="homeStatus" style="font-size:12px;opacity:.7">Loading…</div>
@@ -154,6 +200,38 @@ button.back{background:#444;color:#fff;font-size:15px;padding:8px 18px}
  <div class="row"><button class="big hidden" id="oStart">Start match</button><button class="big hidden" id="oCopy">Copy invite link</button></div>
  <button class="big back" id="oBack">← Home</button>
 </div>
+
+<div id="lifeMenu" class="screen hidden">
+ <h1>Life in Panem</h1>
+ <div style="opacity:.85;max-width:420px;margin-bottom:12px;font-size:14px;line-height:1.4">Grow up in a district, look after your family, and live with the reaping. Your choices travel with you — if your name is called.</div>
+ <div id="lifeSaveBlurb" style="font-size:13px;opacity:.8;min-height:1.2em;margin-bottom:6px"></div>
+ <button class="big mode hidden" id="lifeContinue">Continue</button>
+ <button class="big mode" id="lifeNew">New Life</button>
+ <button class="big back" id="lifeMenuBack">← Home</button>
+</div>
+<div id="lifeDist" class="screen hidden">
+ <h1>Choose your district</h1>
+ <div style="font-size:13px;opacity:.8;margin-bottom:8px">Twelve districts, twelve ways of surviving.</div>
+ <div id="lifeDistList"></div>
+ <button class="big back" id="lifeDistBack">← Back</button>
+</div>
+<div id="lifeCustom" class="screen hidden">
+ <h1>Who are you?</h1>
+ <div id="lifePrevMount"></div>
+ <div id="lifeForm"></div>
+ <button class="big" id="lifeBegin">Begin life</button>
+ <button class="big back" id="lifeCustomBack">← Districts</button>
+</div>
+<div id="lifeStory" class="screen hidden">
+ <h1 id="lifeStoryTitle"></h1>
+ <div class="body" id="lifeStoryBody"></div>
+ <div class="acts" id="lifeStoryActs"></div>
+</div>
+<div id="lifeHud" class="hidden"></div>
+<div id="lifeSheet" class="hidden"></div>
+<div id="lifeTalk" class="hidden"></div>
+<button type="button" id="lifeSkip" class="hidden">Skip</button>
+
 <div id="pauseMenu" class="screen hidden"><h1>PAUSED</h1><div id="pauseNote" style="font-size:13px;opacity:.7"></div><button class="big" id="pResume">Resume</button><button class="big" id="pQuit">Quit to Home</button></div>
 <div id="tut" class="hidden"><div id="tutText"></div><div><button id="tutNext">Next</button><button id="tutSkip">Skip</button></div></div>
 <div id="offerBox" class="hidden"></div>
@@ -205,6 +283,7 @@ button.back{background:#444;color:#fff;font-size:15px;padding:8px 18px}
   <div><kbd>I</kbd> / <kbd>Tab</kbd></div><div class="ka">Inventory</div>
   <div><kbd>Q</kbd></div><div class="ka">Swap weapon</div>
   <div><kbd>Esc</kbd> / <kbd>P</kbd></div><div class="ka">Pause</div>
+  <div><kbd>E</kbd> / GRAB</div><div class="ka">Life in Panem: talk / work / rest</div>
   <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></div><div class="ka">Ally orders</div>
  </div>
 </div>
