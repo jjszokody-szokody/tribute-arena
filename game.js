@@ -2306,15 +2306,11 @@ function renderLifeCustom(){const el=$('lifeForm');if(!el||!LIFE)return;const L=
 function lifeTeardownWorld(){if(lifeTrainG){scene.remove(lifeTrainG);lifeTrainG=null;}if(lifeHubG){scene.remove(lifeHubG);lifeHubG=null;}
  lifeScene=null;if(zoneMesh)zoneMesh.visible=true;closeLifeSheet();closeLifeTalk();if($('lifeHud'))$('lifeHud').classList.add('hidden');hideLifeSkip();}
 function lifeSpotNear(e,maxD=2.8){if(!LIFE||!LIFE.spots)return null;let best=null,bd=maxD;for(const s of LIFE.spots){const d=Math.hypot(e.x-s.x,e.z-s.z);if(d<bd){bd=d;best=s;}}return best;}
-function lifeHint(){if(!player)return '';if(lifeScene==='train'){const n=lifeTalkNear();return n?(isTouch?'Tap GRAB — talk to ':'Press E — talk to ')+n.name:'Walk the car and talk · Skip when you are ready';}
- const s=lifeSpotNear(player);if(s)return (isTouch?'Tap GRAB — ':'Press E — ')+s.label;if(player.z<-22)return isTouch?'Woods — GRAB to hunt or gather':'Woods — E to hunt or gather';return isTouch?'Visit home, market, work, or the woods':'E at home, market, work, or past the fence';}
 function closeLifeSheet(){const el=$('lifeSheet');if(el)el.classList.add('hidden');}
 function closeLifeTalk(){const el=$('lifeTalk');if(el)el.classList.add('hidden');}
 function openSheet(title,html,acts){const el=$('lifeSheet');el.classList.remove('hidden');el.innerHTML=`<h3>${title}</h3>${html}<div class="acts"></div>`;
  const box=el.querySelector('.acts');for(const a of acts){const b=document.createElement('button');b.textContent=a.t;if(a.alt)b.className='alt';if(a.warn)b.className='warn';b.onclick=ev=>{ev.stopPropagation();a.fn();};box.appendChild(b);}
  if(document.pointerLockElement)document.exitPointerLock();}
-function lifeInteract(){if(!(lifeMode&&!lifeArena)&&lifeScene!=='train')return false;if(lifeScene==='train'){const n=lifeTalkNear();if(n){lifeOpenTalk(n);return true;}announce('Walk over to someone to talk, or Skip.');return true;}
- const s=lifeSpotNear(player);if(s){lifeOpenSpot(s);return true;}if(player&&player.z<-22){lifeOpenSpot({id:'woods',title:'The woods past the fence',label:'hunt or gather'});return true;}return false;}
 function lifeOpenSpot0(s){const D=Dof(),S=LIFE;
  if(s.id==='home'){const fam=S.family.map(f=>`${f.name} (${f.rel}) — hunger ${Math.round(f.hunger)}, health ${Math.round(f.hp)}`).join('<br>');
   openSheet(S.victor?"Victor's house":'Home',`<p>${fam}</p><p>Food stores: ${S.food} · Grain: ${S.grain||0} · Tokens: ${S.tokens}</p><p>${S.actions} task${S.actions===1?'':'s'} left today.</p>`,[
@@ -2354,8 +2350,6 @@ function lifeAdvanceDay0(){const S=LIFE;S.day++;S.actions=LIFE_ACTIONS;if(S.vict
 function lifePaintHud0(){const el=$('lifeHud');if(!el||!LIFE)return;const S=LIFE;const weak=S.family.filter(f=>f.hp>0&&!f.taken&&(f.hunger<30||f.hp<40)).length;
  el.textContent=`Day ${S.day} · District ${S.d} · ${S.tokens} tokens · Food ${S.food} · ${S.actions} task${S.actions===1?'':'s'} · ${S.entries} reaping ${S.entries===1?'entry':'entries'}${weak?` · ${weak} family need care`:''}${S.victor?' · Victor':''}`;
  el.classList.remove('hidden');}
-function lifeNpcAct(e,dt){const hx=e.homeX??e.x,hz=e.homeZ??e.z;const dx=hx-e.x,dz=hz-e.z,d=Math.hypot(dx,dz);e.blocking=false;
- if(d>1.8){const l=d||1;face(e,Math.atan2(dx,dz),dt,4);move(e,dx/l*.35,dz/l*.35,dt);}else{e.speed=0;if(Math.random()<dt*.15)e.dir+=rnd(-.4,.4);}e._cmx=e._cmz=0;}
 function placeSign(g,x,z,y,text){const c=document.createElement('canvas');c.width=256;c.height=64;const x2=c.getContext('2d');x2.fillStyle='rgba(20,16,10,.8)';x2.fillRect(0,0,256,64);x2.fillStyle='#f5e6b0';x2.font='bold 26px system-ui';x2.textAlign='center';x2.fillText(text,128,42);
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthWrite:false,fog:true}));s.position.set(x,y,z);s.scale.set(2.4,.6,1);g.add(s);}
 function addBox(g,x,y,z,w,h,d,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;g.add(m);return m;}
@@ -2363,54 +2357,6 @@ function lifeHouse(g,x,z,col,roof,w=6,d=5,h=3.2){const wall=new THREE.MeshStanda
  addBox(g,x,h/2,z,w,h,d,wall);const r=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.72,1.4,4),rf);r.position.set(x,h+0.7,z);r.rotation.y=Math.PI/4;r.castShadow=true;g.add(r);
  addBox(g,x,1.1,z+d/2+.02,1.1,2.2,.12,new THREE.MeshStandardMaterial({color:0x3a2a18,roughness:.9}));
  obstacles.push({x,z,r:Math.max(w,d)*.55,b:1.6,climb:1,h:h+1.2});}
-function decorateLifeHub(){if(lifeHubG)scene.remove(lifeHubG);const g=new THREE.Group();g.name='lifeHub';lifeHubG=g;
- const D=Dof();const plaster=new THREE.MeshStandardMaterial({color:D.id===12?0x6a5a4a:0xb8a078,roughness:.92});
- const brick=new THREE.MeshStandardMaterial({color:0x8a5a3a,roughness:.9});
- const woodM=new THREE.MeshStandardMaterial({color:0x6b4a2b,roughness:.9});
- const pad=new THREE.Mesh(new THREE.CylinderGeometry(9,9,.08,20),new THREE.MeshStandardMaterial({color:0x9a8a70,roughness:.95}));pad.position.y=.04;g.add(pad);
- const well=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.3,.8,10),new THREE.MeshStandardMaterial({color:0x7a7568,roughness:.85}));well.position.y=.4;g.add(well);obstacles.push({x:0,z:0,r:1.4,b:.9,h:.8});
- const hx=LIFE.victor?-11:-10,hz=8;
- lifeHouse(g,hx,hz,LIFE.victor?0xc9b07a:0x8a6a48,LIFE.victor?0x4a3040:0x5a3020,LIFE.victor?7.2:5.8,LIFE.victor?6:5,LIFE.victor?3.8:3.1);
- placeSign(g,hx,hz+3.2,3.1,LIFE.victor?"Victor's house":'Home');
- lifeHouse(g,9,8,0x7a6850,0x3a4a38,6.5,4.5,2.8);
- addBox(g,10,1.1,5.2,3.2,.12,1.8,woodM);addBox(g,10,.55,5.2,3.0,1.0,1.6,brick);placeSign(g,10,5.2,2.6,'Market');
- const wx=0,wz=16;
- if(D.tag==='lumber'||D.tag==='agri'||D.tag==='grain'){addBox(g,wx,1.6,wz,7,3.2,5,woodM);addBox(g,wx,3.6,wz,8,.3,6,plaster);}
- else if(D.tag==='mine'||D.tag==='power'||D.tag==='tech'){addBox(g,wx,2,wz,6,4,5,new THREE.MeshStandardMaterial({color:0x5a5e62,metalness:.3,roughness:.6}));const ch=new THREE.Mesh(new THREE.CylinderGeometry(.6,.8,5,8),new THREE.MeshStandardMaterial({color:0x4a4a4a,metalness:.4,roughness:.5}));ch.position.set(wx+2.6,2.5,wz);g.add(ch);}
- else if(D.tag==='fish'){addBox(g,wx,1.2,wz,8,2.2,4,woodM);}
- else lifeHouse(g,wx,wz,0x6a6a70,0x3a3a42,7,5,3.4);
- obstacles.push({x:wx,z:wz,r:3.6,b:1.7,climb:1,h:4});placeSign(g,wx,wz+3.4,3.4,D.work.replace(/^the /,''));
- lifeHouse(g,-12,0,0x6a5a48,0x3a3028,4.5,4,2.6);placeSign(g,-12,2.4,2.8,'Notices');
- const rail=new THREE.MeshStandardMaterial({color:0x5a4030,roughness:.9});
- for(let x=-22;x<=22;x+=2.2){if(Math.abs(x)<2.2)continue;const post=new THREE.Mesh(new THREE.BoxGeometry(.12,1.6,.12),rail);post.position.set(x,.8,-16);g.add(post);}
- const bar=new THREE.Mesh(new THREE.BoxGeometry(20,.08,.08),rail);bar.position.set(-12,1,-16);g.add(bar);const bar2=bar.clone();bar2.position.set(12,1,-16);g.add(bar2);
- placeSign(g,0,-15.2,2.2,'Fence / woods');
- g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
- scene.add(g);worldExtras.push(g);
- LIFE.spots=[{id:'home',x:hx,z:hz,r:3.2,label:'enter home',title:LIFE.victor?"Victor's village":'Home'},
-  {id:'market',x:10,z:6,r:3,label:'trade at the market',title:'Market'},
-  {id:'work',x:wx,z:wz,r:3.4,label:'work a shift at '+D.work,title:D.work},
-  {id:'hall',x:-12,z:0,r:2.6,label:'read the notices',title:'Notice hall'},
-  {id:'fence',x:0,z:-16,r:3.2,label:'pass the fence into the woods',title:'The fence'}];}
-function startLifeHub(opts={}){if(!LIFE)return;audio();lifeTeardownWorld();lifeMode=true;lifeArena=false;lifeScene='hub';gameMode='life';practice=false;homeActive=false;paused=false;
- const D=Dof();rebuildArena(D.biome,LIFE.seed|0);syncArenaSky();purgeCornucopias();if(zoneMesh)zoneMesh.visible=false;
- decorateLifeHub();clearWorld();clearProjs();items.forEach(i=>scene.remove(i.m));items=[];
- STORM_START=1e9;survK=0;hazActive=false;nextGiftT=1e9;time=40;zoneR=R;stopAnthem();
- const st=lifeStats(),look=lifeLook();
- player=makeEnt({name:LIFE.name,d:LIFE.d,hp:st.hp,spd:st.spd,str:st.str,stl:st.stl,look,weapon:'fists',pers:'player'},true);
- ents.push(player);player.x=-6;player.z=4;player.y=H(player.x,player.z);player.dir=0;yaw=player.dir+Math.PI;pitch=0;camMode='third';
- if(D.tag==='lumber'){player.weapon='axe';giveWeaponMesh(player.fig,'axe');}if(D.tag==='fish')player.rod=1;
- if(D.tag==='textiles')player.cloth=Math.min(CLOTH_MAX,(player.cloth||0)+1);if(D.tag==='mine'){player.scrap=Math.min(8,(player.scrap||0)+2);player.charcoal=Math.min(8,(player.charcoal||0)+1);}
- const seats=[[LIFE.spots[0].x+2.2,LIFE.spots[0].z+1.1],[LIFE.spots[0].x-2.0,LIFE.spots[0].z+.4],[LIFE.spots[0].x+1.2,LIFE.spots[0].z-1.6]];
- LIFE.family.forEach((f,i)=>{if(f.hp<=0||f.taken)return;const bm=i===0?pick(['Casual_Male','Worker_Male','Casual3_Female','Cowboy_Female']):i===1?pick(['Casual3_Female','Casual_Male','Elf']):pick(['Witch','Worker_Male','Casual_Male']);
-  const look={model:bm,scale:f.rel.includes('sibling')?.86:f.rel==='grandparent'?.95:1,skin:pick(SKINS),hair:pick(HAIRS),cloth:PALETTES[(i+2)%PALETTES.length].c,acc:'none'};
-  const npc=makeEnt({name:f.name,d:LIFE.d,hp:f.hp,spd:.7,str:.7,stl:.5,look,weapon:'fists',pers:'hider'},false);
-  npc.isLifeNpc=true;npc.lifeId=f.id;npc.homeX=seats[i][0];npc.homeZ=seats[i][1];npc.x=npc.homeX;npc.z=npc.homeZ;npc.y=H(npc.x,npc.z);npc.dir=rnd(0,6.28);if(npc.tag)npc.tag.visible=true;ents.push(npc);});
- hideLifeUI();showGameUI();['campBtn','aidBtn','allyBtn'].forEach(id=>{if($(id))$(id).classList.add('hidden');});
- lifePaintHud();setCam();renderer.domElement.style.display='block';running=true;
- announce(opts.welcome||(LIFE.day===1?`First morning in District ${LIFE.d}. Your family is at home.`:`District ${LIFE.d} · Day ${LIFE.day}`));
- lifeSave();}
-function lifeTalkNear(){if(!player)return null;let best=null,bd=2.6;for(const e of ents){if(e===player||!e.alive||!(e.lifeTalk||e.isLifeNpc))continue;const d=Math.hypot(e.x-player.x,e.z-player.z);if(d<bd){bd=d;best=e;}}return best;}
 function openLifeStory(title,body,acts,opts={}){hideGameUI();if($('hint'))$('hint').textContent='';if($('msg'))$('msg').textContent='';if(!opts.keepWorld){running=false;renderer.domElement.style.display=opts.showWorld?'block':'none';}
  lifeOpenScreen('lifeStory');$('lifeStoryTitle').textContent=title;$('lifeStoryBody').innerHTML=body;
  const box=$('lifeStoryActs');box.innerHTML='';
@@ -2467,7 +2413,7 @@ function stepTrain(dt){if(!lifeTrainG)return;trainT+=dt;const sc=lifeTrainG.user
 function openTalkBox(title,html,acts){const el=$('lifeTalk');el.classList.remove('hidden');el.innerHTML=`<h3>${title}</h3>${html}<div class="acts"></div>`;
  const box=el.querySelector('.acts');for(const a of acts){const b=document.createElement('button');b.textContent=a.t;if(a.alt)b.className='alt';b.onclick=ev=>{ev.stopPropagation();a.fn();};box.appendChild(b);}
  if(document.pointerLockElement)document.exitPointerLock();}
-function lifeOpenTalk(npc){const kind=npc.lifeTalk,Mn=Ment(),pr=LIFE.partner;
+function lifeOpenTalk0(npc){const kind=npc.lifeTalk,Mn=Ment(),pr=LIFE.partner;
  if(kind==='escort'){openTalkBox(LIFE_ESCORT.n,`<p>"Smile when the doors open, please. Not a large smile — a photographable one. I have a schedule, and the schedule has me."</p><p>She smooths a cuff that does not need smoothing. "There will be clothes, a ceremony, a private session, and then Gildan Pryce will ask you questions in front of the whole country. I will be nearby with water."</p>`,[
    {t:'"I\'ll try to keep up."',fn:()=>{LIFE.tips.escort=1;LIFE.favor=Math.min(100,(LIFE.favor||20)+2);announce('Calida looks relieved, which is new.');closeLifeTalk();}},
    {t:'"The country can wait a minute."',fn:()=>{LIFE.tips.escort=2;announce('She inhales as if the air itself were late.');closeLifeTalk();}},
@@ -2648,7 +2594,7 @@ function specBegin(opts){const S=specMode;if(!S)return;hideGameUI();camMode='thi
  const home=specAlive().filter(e=>e.homeTrib);specSetTarget(home[0]||specAlive()[0]);
  announce(S.kind==='gm'?'You are the Head Gamemaker. Make it a show.':S.kind==='mentor'?'You watch from the mentors’ lounge. Your sponsors are listening.':`${arena.tag} ${arena.name} · The Games begin.`);
  specPaint(true);}
-function v2AfterSpawn(opts){if(!opts||!opts.spectate||!specMode)return;const S=specMode;
+function v2AfterSpawn(opts){if(opts&&opts.life&&typeof trainAfterSpawn==='function'){trainAfterSpawn(opts);return;}if(!opts||!opts.spectate||!specMode)return;const S=specMode;
  if(typeof gmAfterSpawn==='function')gmAfterSpawn(opts);
  if(S.homeD){const mine=ents.filter(e=>!e.isPlayer&&e.d===S.homeD);mine.forEach((e,i)=>{e.homeTrib=1;const nm=S.names&&S.names[i];if(nm){e.name=nm.name||nm;refreshTag(e);}if(S.mentees&&S.mentees[i]){e.mentee=S.mentees[i];if(typeof menteeApply==='function')menteeApply(e,S.mentees[i]);}});}}
 function specCleanup(){if(!specMode&&!specUIBuilt)return;specMode=null;specSpeed=1;specReplayT=0;const u=$('specUI');if(u)u.classList.add('hidden');const e=$('specEnd');if(e)e.classList.add('hidden');}
@@ -2828,7 +2774,7 @@ function lifeGamesOutcome(res,watched){const S=LIFE,G=S.games;if(!S)return;if(G)
  const w=res.winner;
  openLifeStory(homeWon?'A district victor!':'The Games are over',`<p>${w?`The victor is <b>${w.name}</b> of District ${w.d}${w.kills?` (${w.kills} defeated)`:''}.`:'The broadcast ends without a clear victor.'}${watched?'':' You hear it from the screens before you see it.'}</p>
  ${res.home.map(h=>`<p>${h.won?'🏆':'✝'} <b>${h.name}</b> — ${h.won?'comes home a victor.':'does not come home.'}</p>`).join('')}${fam}<p>${pick(reacts)}</p>${famR?`<p>${famR} ${homeWon?'cannot stop smiling.':'sit close together that night.'}</p>`:''}`,[{t:'Back to the district',fn:()=>startLifeHub({welcome:homeWon?'Bunting on every door. A victor from District '+S.d+'!':'The district goes back to work. It always does.'})}],{skip:()=>startLifeHub({})});}
-function lifeOpenSpot(s){lifeOpenSpot0(s);const G=LIFE&&LIFE.games;if((s.id==='hall'||s.id==='home')&&G&&!G.done){const box=document.querySelector('#lifeSheet .acts');if(box){const b=document.createElement('button');b.textContent=s.id==='hall'?'📺 Watch the Games on the big screen':'📺 Watch the Games at home';b.onclick=ev=>{ev.stopPropagation();lifeWatchGames();};box.prepend(b);}}}
+function lifeOpenSpot(s){if((s.id==='fence'||s.id==='woods')&&typeof lifeFenceRisk==='function'&&LIFE._fenceDay!==LIFE.day){LIFE._fenceDay=LIFE.day;lifeFenceRisk();}lifeOpenSpot0(s);const G=LIFE&&LIFE.games;if((s.id==='hall'||s.id==='home')&&G&&!G.done){const box=document.querySelector('#lifeSheet .acts');if(box){const b=document.createElement('button');b.textContent=s.id==='hall'?'📺 Watch the Games on the big screen':'📺 Watch the Games at home';b.onclick=ev=>{ev.stopPropagation();lifeWatchGames();};box.prepend(b);}}}
 function lifeAdvanceDay(){lifeAdvanceDay0();const G=LIFE&&LIFE.games;if(G&&!G.done&&LIFE.day>=G.day+2&&LIFE.phase==='life'&&running)lifeResolveGamesOffscreen();}
 function lifePaintHud(){lifePaintHud0();const el=$('lifeHud'),G=LIFE&&LIFE.games;if(el&&G&&!G.done)el.textContent+=' · 📺 Games on air';}
 Object.assign(window.__game,{
@@ -2844,4 +2790,249 @@ Object.assign(window.__game,{
  setLife:o=>{Object.assign(LIFE,o);lifeSave();return lifeDebugState();},
  forceReap:(who,noVol)=>{LIFE._forceReap=who||'none';if(noVol)LIFE._noNpcVol=1;lifeStartReaping();return LIFE.reapSlots;},
  lifeWatch:()=>lifeWatchGames(),lifeSpot:id=>{lifeOpenSpot(LIFE.spots.find(s=>s.id===id)||{id});return [...document.querySelectorAll('#lifeSheet .acts button')].map(b=>b.textContent);}
+});
+
+// ================= v2: bigger districts, townsfolk, volunteering, training center, tour, mentoring, spectating, Gamemaker =================
+const TOWN_FIRST=['Ansel','Bree','Corin','Della','Emmet','Fia','Garrick','Hester','Ione','Jules','Kesh','Lorna','Milo','Nora','Osric','Pella','Ruth','Silas','Tova','Ulric','Vida','Wade','Yara','Bastian','Clea','Doran','Elsie','Fenwick','Greta','Hob','Inez','Joss','Kaia','Lev','Moira','Ned','Orla','Pim','Rosa','Tam','Una','Wren','Abel','Cass','Dov','Etta'];
+const TOWN_SUR=['Pell','Harrow','Vane','Corder','Mossfield','Tarn','Lisle','Brack','Ostler','Quarry','Selby','Dunmore','Ketch','Wold','Sallow','Ferrin'];
+const TOWN_ROLES={baker:{t:'Baker',ic:'🍞'},peacekeeper:{t:'Peacekeeper',ic:'🛡'},friend:{t:'Your friend',ic:'⭐'},merchant:{t:'Merchant',ic:'⚖'},kid:{t:'Kid',ic:'🧒'},elder:{t:'Elderly neighbor',ic:'🧓'},hunter:{t:'Hunting partner',ic:'🏹'},teacher:{t:'Teacher',ic:'📖'},worker:{t:'Worker',ic:'🔨'},shopper:{t:'Neighbor',ic:'🏠'},idler:{t:'Townsperson',ic:'👤'}};
+const RUMORS=['They say the Gamemakers have been ordering crates of salt. Salt means heat, or a desert, or both.','A clerk swears the bowl has been "rebalanced" this year. Nobody knows what that means, which is how you know it means something.','Someone saw a Capitol train stop at the old quarry and leave again with nothing. Or with something very small.','The mill foreman says this year’s arena has a lake that freezes overnight. The foreman says many things.','Peacekeepers counted the fence posts twice this week. That only happens when someone important is visiting.','Word is the career districts have been training volunteers since they could walk. Everyone knows. Everyone says it anyway.','Last year’s victor still does not sleep with the lights off. So I hear.','The market woman says bread will cost more after the reaping. She says it every year and she is right every year.','There are new posters at the notice hall. Same faces, brighter paint.','A cousin in the next district says the Capitol is building a stadium screen that can be seen from the hills.','People are trading tesserae stories at the well. Who took the most. Who will not say.','The old miners say the Games used to be shorter. Then the cameras got better.','A Peacekeeper laughed at the fence yesterday. Nobody can decide whether that is good or bad news.','They say a sponsor once paid for a single loaf to be dropped in an arena. The loaf is in a museum now. Probably.'];
+const PLANTS=[{q:'Which of these is safe to eat?',o:[['Starwort — small white star flowers, mild smell',1],['Duskberry — glossy black berries in tight clusters',0],['Ashcap — grey mushroom with a ring on the stem',0]]},
+ {q:'Which one helps a wound stay clean?',o:[['Bitterreed — hollow stem, sweet sap',0],['Silverleaf — fuzzy pale leaves, crush and press',1],['Redthorn — shiny leaves, burns the skin',0]]},
+ {q:'Which root is good to boil and eat?',o:[['Coalroot — black skin, smells of pepper',0],['Pale tuber — sweet, starchy, white inside',1],['Weepvine — milky sap, twists around trees',0]]},
+ {q:'You are thirsty and see three plants by a stream. Which is safe to chew?',o:[['Bluehood — purple hooded flowers',0],['Mintgrass — square stem, cool smell',1],['Sweetfoil — bright yellow berries',0]]}];
+let townNpcs=[],townG=null,trainG=null,trainRun=null,lifeRivals=[];
+function relOf(id){return Math.round(((LIFE&&LIFE.rel)||{})[id]??20);}
+function relAdd(id,n){LIFE.rel=LIFE.rel||{};LIFE.rel[id]=Math.max(0,Math.min(100,(LIFE.rel[id]??20)+n));}
+function relWord(r){return r>=80?'Close':r>=60?'Friendly':r>=40?'Warm':r>=20?'Neutral':'Wary';}
+function relBar(r){return `<div class="relBar"><i style="width:${r}%"></i></div><span class="relW">♥ ${relWord(r)} (${r})</span>`;}
+function townWealth(d){return d<=2?2:d<=6?1:d===12?-1:0;}
+function townGen(){const D=Dof();if(LIFE.town&&LIFE.town.d===D.id&&LIFE.town.v===2)return LIFE.town;
+ const rs=(LIFE.seed^0x51ed27)>>>0;seedRng(rs);const w=townWealth(D.id);
+ const rows=[20,33,46,59,-20,-33,-46],houses=[];const step=w<0?8.4:w>1?11.5:10;
+ for(const z of rows)for(let x=-62;x<=62;x+=step){if(Math.abs(x)<6)continue;if(Math.abs(z)===20&&Math.abs(x)<26)continue;if(Math.abs(z)<36&&x<-30&&Math.abs(z)<24)continue;
+  const face=(z===20||z===46||z===-33)?1:-1;const jitter=rnd(-.8,.8);houses.push({x:+(x+jitter).toFixed(2),z,face});}
+ Math.random=_realRandom;
+ const byNear=(tx,tz)=>houses.reduce((b,h)=>Math.hypot(h.x-tx,h.z-tz)<Math.hypot(b.x-tx,b.z-tz)?h:b,houses[0]);
+ const home=byNear(-30,20),elder=byNear(-41,20),friend=byNear(-30,33);home.id='home';elder.id='elder';friend.id='friend';
+ const free=houses.filter(h=>!h.id);
+ const npcs=[];const used=new Set();const nm=()=>{let n;do{n=pick(TOWN_FIRST)+' '+pick(TOWN_SUR);}while(used.has(n));used.add(n);return n;};
+ const door=h=>[h.x,h.z+h.face*3.6];
+ const SP={bakery:[-11.6,7],store:[11.6,7],post:[11.8,-9],school:[-11.6,-9],work:[-44,0],square:[0,0],fence:[0,-58],hall:[0,11.5]};
+ const mk=(role,id,h,work,extra={})=>{const hm=h?door(h):[rnd(-40,40),rnd(-40,40)];const kid=role==='kid',old=role==='elder';
+  const look={model:pick(kid?['Casual_Male','Casual3_Female','Elf']:old?['Witch','Casual_Male','Worker_Male']:role==='peacekeeper'?['Soldier_Female','Worker_Male']:['Casual_Male','Casual3_Female','Cowboy_Male','Cowboy_Female','Worker_Male','Pirate_Female','Viking_Male','Kimono_Male']),
+   scale:kid?.78:old?.93:rnd(.92,1.06),skin:pick(SKINS),hair:old?0xd8d0c0:pick(HAIRS),cloth:role==='peacekeeper'?0xe8e8ec:w<0?pick([0x4a4440,0x5a4a3a,0x3a3a40]):w>1?pick([0x6a3a8a,0x2a6a8a,0xc8a040,0x8a2a3a]):PALETTES[(npcs.length*3)%PALETTES.length].c,acc:role==='peacekeeper'?'sash':'none',accC:0x222222};
+  npcs.push({id,role,name:extra.name||nm(),home:hm,work:work||hm,look,...extra});};
+ mk('baker','baker',byNear(-17,20),SP.bakery);mk('peacekeeper','pk',null,SP.post,{name:'Officer '+pick(TOWN_SUR)});mk('friend','friend',friend,SP.square);
+ mk('merchant','merchant',byNear(17,20),SP.store);mk('kid','kid1',byNear(-10,33),SP.school);mk('kid','kid2',byNear(10,33),SP.school);
+ mk('elder','elder',elder,door(elder));mk('hunter','hunter',byNear(-50,-20),SP.fence);mk('teacher','teacher',byNear(-17,-20),SP.school);
+ const nGen=isTouch?16:22;for(let i=0;i<nGen;i++){const h=free[(i*7+3)%free.length];const role=i%3===0?'worker':i%3===1?'shopper':'idler';mk(role,'t'+i,h,role==='worker'?[SP.work[0]+rnd(-5,5),SP.work[1]+rnd(-5,5)]:role==='shopper'?[rnd(8,16),rnd(-6,6)]:[rnd(-12,12),rnd(-12,12)]);}
+ LIFE.town={v:2,d:D.id,houses,npcs,sp:SP};LIFE.rel=LIFE.rel||{};
+ for(const n of npcs)if(LIFE.rel[n.id]==null)LIFE.rel[n.id]=n.role==='friend'?55:n.role==='hunter'?45:n.role==='peacekeeper'?15:20;
+ return LIFE.town;}
+function townBox(list,x,y,z,w,h,d,col,ry=0){list.push({x,y,z,w,h,d,col,ry});}
+function instBoxes(g,list,mat,shadow){if(!list.length)return;const geo=new THREE.BoxGeometry(1,1,1),m=new THREE.InstancedMesh(geo,mat,list.length),M=new THREE.Matrix4(),q=new THREE.Quaternion(),c=new THREE.Color();
+ list.forEach((b,i)=>{q.setFromEuler(new THREE.Euler(0,b.ry||0,0));M.compose(new THREE.Vector3(b.x,b.y,b.z),q,new THREE.Vector3(b.w,b.h,b.d));m.setMatrixAt(i,M);m.setColorAt(i,c.setHex(b.col));});
+ m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=!!shadow;m.receiveShadow=true;g.add(m);return m;}
+function instRoofs(g,list,mat){if(!list.length)return;const geo=new THREE.ConeGeometry(1,1,4),m=new THREE.InstancedMesh(geo,mat,list.length),M=new THREE.Matrix4(),q=new THREE.Quaternion(),c=new THREE.Color();
+ list.forEach((b,i)=>{q.setFromEuler(new THREE.Euler(0,Math.PI/4+(b.ry||0),0));M.compose(new THREE.Vector3(b.x,b.y,b.z),q,new THREE.Vector3(b.w,b.h,b.d));m.setMatrixAt(i,M);m.setColorAt(i,c.setHex(b.col));});
+ m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=QL.trees>500;g.add(m);}
+const TOWN_PAL={2:{wall:[0xe8dcc8,0xd8cbb0,0xf0e6d8,0xe0d0e0],roof:[0x7a2e2e,0x3a4a6a,0x4a4a52,0x2e5a4a],street:0xb4aea4,W:[7,8.5],Hh:[3.8,5.2],D:[5.5,6.5]},
+ 1:{wall:[0xb8a078,0xa89070,0xc0b090,0x9a9a90],roof:[0x5a3020,0x4a3a2a,0x3a4038,0x45454a],street:0x8e8676,W:[6,7.2],Hh:[3.2,3.9],D:[5,5.8]},
+ 0:{wall:[0x8a6a48,0x7a5a3a,0x9a7a52,0x846a50],roof:[0x5a4028,0x6a5030,0x4a3a28,0x3e4a30],street:0x7a6a50,W:[5.6,6.6],Hh:[3,3.4],D:[4.8,5.4]},
+ '-1':{wall:[0x5a5048,0x4a443e,0x6a5a4a,0x544c46],roof:[0x2e2a28,0x3a3430,0x4a3a30,0x302c2a],street:0x55504a,W:[4.6,5.4],Hh:[2.5,2.9],D:[4.2,4.8]}};
+function decorateLifeHub(){if(lifeHubG)scene.remove(lifeHubG);const g=new THREE.Group();g.name='lifeHub';lifeHubG=g;townG=g;
+ const D=Dof(),T=townGen(),w=townWealth(D.id),P=TOWN_PAL[w];seedRng((LIFE.seed^0x2b7)>>>0);
+ const boxes=[],roofs=[],flat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9}),roofM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.85});
+ const Y=FLATY;
+ const stM=new THREE.MeshStandardMaterial({color:P.street,roughness:1});
+ const addPlane=(x,z,wd,dp,mat,y=Y+.02)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(wd,dp),mat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;g.add(m);return m;};
+ addPlane(0,0,150,7,stM);for(const z of[26.5,52.5,-26.5,-52])addPlane(0,z,140,6,stM);for(const x of[0,-34,34])addPlane(x,0,6,120,stM);
+ const sq=new THREE.Mesh(new THREE.CylinderGeometry(14,14,.06,28),new THREE.MeshStandardMaterial({color:w>1?0xcac4b8:w<0?0x6a645c:0x9a8a70,roughness:.95}));sq.position.y=Y+.03;sq.receiveShadow=true;g.add(sq);
+ const homeH=T.houses.find(h=>h.id==='home');
+ for(const h of T.houses){const ww=rnd(P.W[0],P.W[1]),dd=rnd(P.D[0],P.D[1]),hh=rnd(P.Hh[0],P.Hh[1])*(h.id==='home'&&w>1?1.1:1);const tilt=w<0?rnd(-.04,.04):0;
+  const wc=pick(P.wall),rc=pick(P.roof);townBox(boxes,h.x,Y+hh/2,h.z,ww,hh,dd,wc,tilt);roofs.push({x:h.x,y:Y+hh+ (w>1?.9:.7),z:h.z,w:Math.max(ww,dd)*.74,h:w>1?1.8:1.4,d:Math.max(ww,dd)*.74,col:rc,ry:tilt});
+  townBox(boxes,h.x,Y+1.05,h.z+h.face*(dd/2+.03),1,2.1,.1,0x3a2a18);
+  for(const s of[-1,1])townBox(boxes,h.x+s*ww*.28,Y+hh*.62,h.z+h.face*(dd/2+.03),.9,.8,.06,w<0?0x2a2a30:0xd8c890);
+  if(w>1&&Math.random()<.6)townBox(boxes,h.x,Y+.4,h.z+h.face*(dd/2+1.6),ww*.9,.8,.3,0x3a6a3a);
+  if(w<0&&Math.random()<.4)townBox(boxes,h.x+ww*.45,Y+.5,h.z,.6,1,.6,0x2a2622);
+  obstacles.push({x:h.x,z:h.z,r:Math.max(ww,dd)*.52,b:1.6,climb:1,h:hh+1});}
+ instBoxes(g,boxes,flat,true);instRoofs(g,roofs,roofM);
+ const bld=(x,z,ww,dd,hh,wc,rc,label,face=[0,1])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(ww,hh,dd),new THREE.MeshStandardMaterial({color:wc,roughness:.9}));m.position.set(x,Y+hh/2,z);m.castShadow=m.receiveShadow=true;g.add(m);
+  const r=new THREE.Mesh(new THREE.BoxGeometry(ww+.6,.35,dd+.6),new THREE.MeshStandardMaterial({color:rc,roughness:.85}));r.position.set(x,Y+hh+.17,z);g.add(r);
+  addBox(g,x+face[0]*(ww/2+.05),Y+1.1,z+face[1]*(dd/2+.05),face[0]?.12:1.4,2.2,face[0]?1.4:.12,new THREE.MeshStandardMaterial({color:0x3a2a18}));
+  if(label)placeSign(g,x+face[0]*(ww/2+.6),z+face[1]*(dd/2+.6),Y+hh-.4,label);obstacles.push({x,z,r:Math.max(ww,dd)*.5,b:1.4,climb:1,h:hh});};
+ bld(-17,7,8,6,4,w<0?0x6a5040:0xc8a070,0x6a3a20,'Bakery',[1,0]);addBox(g,-12.6,Y+.55,7,.9,1.1,3,new THREE.MeshStandardMaterial({color:0xb08040}));
+ bld(17,7,8,6,4,w<0?0x5a5048:0x9a8a70,0x3a4a38,'Merchant',[-1,0]);
+ for(let i=0;i<4;i++){addBox(g,8+i*2.6,Y+1.05,-3.5,2.2,.1,1.5,new THREE.MeshStandardMaterial({color:[0xa83a2a,0x2a6a8a,0xc8a040,0x3a8a4a][i]}));addBox(g,8+i*2.6,Y+.5,-3.5,2,1,1.3,new THREE.MeshStandardMaterial({color:0x6b4a2b}));}
+ placeSign(g,12,-3.5,Y+2.3,'Market');
+ bld(17,-9,8,6,4.4,0xd0d0d4,0x404048,'Peacekeepers',[-1,0]);{const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,6,6),new THREE.MeshStandardMaterial({color:0xcccccc,metalness:.5}));pole.position.set(12.5,Y+3,-13);g.add(pole);addBox(g,13.3,Y+5.4,-13,1.6,.9,.04,new THREE.MeshStandardMaterial({color:0xb02030}));}
+ bld(-17,-9,9,6,4,0x9a7a5a,0x4a3a5a,'School',[1,0]);
+ bld(0,17,16,6,6.5,w>1?0xe8e0d0:0x8a8478,0x3a3a40,null,[0,-1]);placeSign(g,0,13.4,Y+6.2,'Justice Hall');
+ addBox(g,0,Y+.5,12.2,9,1,3,new THREE.MeshStandardMaterial({color:0x5a4030}));
+ const scr=new THREE.Mesh(new THREE.PlaneGeometry(8,4),new THREE.MeshStandardMaterial({color:0x101418,emissive:LIFE.games?0x3a5a8a:0x0a0c10,emissiveIntensity:LIFE.games?1.2:.4}));scr.position.set(0,Y+4.2,13.95);scr.rotation.y=Math.PI;g.add(scr);
+ const scr2=scr.clone();scr2.rotation.y=0;scr2.position.z=13.96;g.add(scr2);
+ const wx=-52,wz=0;
+ if(D.tag==='mine'||D.tag==='power'||D.tag==='tech'||D.tag==='arms'){bld(wx,wz,12,10,6,0x5a5e62,0x3a3a3e,D.work.replace(/^the /,''),[1,0]);const ch=new THREE.Mesh(new THREE.CylinderGeometry(.8,1.1,9,8),new THREE.MeshStandardMaterial({color:0x4a4a4a,metalness:.4,roughness:.5}));ch.position.set(wx-3,Y+4.5,wz+3);g.add(ch);}
+ else if(D.tag==='fish'){bld(wx,wz,12,8,4,0x6b4a2b,0x3a5a6a,D.work.replace(/^the /,''),[1,0]);}
+ else bld(wx,wz,12,9,5,w>1?0xd8c8b0:0x7a6048,0x4a3a28,D.work.replace(/^the /,''),[1,0]);
+ if(LIFE.victor){for(let i=0;i<5;i++){const x=46+(i%3)*9,z=-8+Math.floor(i/3)*16;bld(x,z,8,7,5,0xe8dcc0,0x2e4a5a,i===0?"Victor's house":null,[0,1]);}placeSign(g,52,6,Y+4,"Victors' Village");}
+ const well=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.3,.8,10),new THREE.MeshStandardMaterial({color:0x7a7568,roughness:.85}));well.position.set(-6,Y+.4,-6);g.add(well);obstacles.push({x:-6,z:-6,r:1.4,b:.9,h:.8});
+ const lamps=[];for(let x=-60;x<=60;x+=15){if(w<0&&Math.random()<.5)continue;townBox(lamps,x,Y+1.8,4,.12,3.6,.12,0x2a2a2a);townBox(lamps,x,Y+3.6,4,.4,.3,.4,w>1?0xf5e6b0:0xb0a080);}
+ const posts=[];for(let x=-70;x<=70;x+=2.4){if(Math.abs(x)<2.4)continue;townBox(posts,x,Y+.9,-62,.14,1.8,.14,0x5a4030);}townBox(posts,-36,Y+1.1,-62,68,.08,.08,0x6a6a6a);townBox(posts,36,Y+1.1,-62,68,.08,.08,0x6a6a6a);
+ instBoxes(g,lamps.concat(posts),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.7}),false);
+ placeSign(g,0,-61,Y+2.2,'Fence / woods');
+ const trunks=[],crowns=[];for(let i=0;i<70;i++){const x=rnd(-80,80),z=rnd(-115,-68);if(Math.abs(x)<3&&z>-75)continue;const s=rnd(.8,1.4);townBox(trunks,x,H(x,z)+1.4*s,z,.35*s,2.8*s,.35*s,0x5a3a20);crowns.push({x,y:H(x,z)+3.6*s,z,w:1.6*s,h:3.4*s,d:1.6*s,col:pick([0x2d5a30,0x3a6a34,0x2a4a2c])});obstacles.push({x,z,r:.4*s,b:4,climb:1,h:4.6*s,canopy:1.2*s});}
+ instBoxes(g,trunks,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9}),true);instRoofs(g,crowns,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.85}));
+ Math.random=_realRandom;
+ scene.add(g);worldExtras.push(g);buildGrid();
+ const H0d=homeH?[homeH.x,homeH.z+homeH.face*3.4]:[-30,23.4];
+ LIFE.spots=[{id:'home',x:LIFE.victor?46:H0d[0],z:LIFE.victor?-4:H0d[1],r:3.2,label:LIFE.victor?"enter the victor's house":'enter home',title:LIFE.victor?"Victor's house":'Home'},
+  {id:'market',x:12,z:-1.5,r:3.4,label:'trade at the market',title:'Market'},
+  {id:'work',x:wx+7,z:wz,r:3.6,label:'work a shift at '+D.work,title:D.work},
+  {id:'hall',x:0,z:11,r:3,label:LIFE.games?'watch the Games on the big screen':'read the notices',title:'Justice Hall'},
+  {id:'fence',x:0,z:-60,r:3.4,label:'pass the fence into the woods',title:'The fence'}];}
+// ---- townsfolk: routines, talk, favors ----
+function townPhase(){const a=LIFE?LIFE.actions:3;return a>=3?'morning':a===2?'midday':a===1?'evening':'night';}
+function townTarget(n,ph){const T=LIFE.town,SP=T.sp,h=n.home,w=n.work;const j=(p,r=3)=>[p[0]+rnd(-r,r),p[1]+rnd(-r,r)];
+ if(ph==='night')return h;
+ switch(n.role){case 'baker':return ph==='evening'?j(SP.square,5):SP.bakery;
+  case 'merchant':return ph==='evening'?h:[15,-2];
+  case 'peacekeeper':return ph==='midday'?j(SP.square,8):ph==='evening'?j(SP.fence,6):SP.post;
+  case 'friend':return ph==='morning'?j(SP.work,4):ph==='midday'?j(SP.square,4):j(h,2);
+  case 'kid':return ph==='morning'?j(SP.school,3):ph==='midday'?j(SP.square,9):j(h,3);
+  case 'teacher':return ph==='evening'?j(SP.square,6):SP.school;
+  case 'elder':return ph==='midday'?j([-6,-3],2):h;
+  case 'hunter':return ph==='morning'?j(SP.fence,4):ph==='midday'?j([10,-1],3):h;
+  case 'worker':return ph==='evening'?j([12,-2],5):j(w,4);
+  case 'shopper':return ph==='morning'?h:ph==='midday'?j([12,-1],6):j(SP.square,10);
+  default:return ph==='morning'?j(SP.square,12):ph==='midday'?j([rnd(-50,50),rnd(-40,40)],2):j(h,2);}}
+function spawnTownNpcs(){const T=townGen();const ph=townPhase();
+ for(const n of T.npcs){const e=makeEnt({name:n.name,d:LIFE.d,hp:80,spd:.62,str:.6,stl:.5,look:n.look,weapon:'fists',pers:'hider'},false);
+  e.isLifeNpc=true;e.townId=n.id;e.townRole=n.role;e.townLod=isTouch?40:58;e.speedK=n.role==='kid'?.55:n.role==='elder'?.25:.38;
+  const tg=townTarget(n,ph);e.x=tg[0]+rnd(-1,1);e.z=tg[1]+rnd(-1,1);e.homeX=e.x;e.homeZ=e.z;e.y=H(e.x,e.z);e.dir=rnd(0,6.28);e._ph=ph;e._wt=rnd(2,8);ents.push(e);}
+ LIFE._npcN=T.npcs.length;}
+function townRetarget(){if(!LIFE||!LIFE.town)return;const ph=townPhase();for(const e of ents){if(!e.townId||e._ph===ph)continue;const n=LIFE.town.npcs.find(q=>q.id===e.townId);if(!n)continue;const tg=townTarget(n,ph);e.homeX=tg[0];e.homeZ=tg[1];e._ph=ph;}}
+function lifeNpcAct(e,dt){e.blocking=false;e._cmx=e._cmz=0;
+ if(e.townId){if(e._ph!==townPhase())townRetarget();const dx=e.homeX-e.x,dz=e.homeZ-e.z,d=Math.hypot(dx,dz);const far=player?Math.hypot(e.x-player.x,e.z-player.z)>(e.townLod||50):false;
+  if(player&&e===lifeTalkTarget&&!$('lifeTalk').classList.contains('hidden')){e.speed=0;face(e,Math.atan2(player.x-e.x,player.z-e.z),dt,5);return;}
+  if(d>1.2){if(far){const sp=Math.min(d,3.2*dt);e.x+=dx/d*sp;e.z+=dz/d*sp;e.y=H(e.x,e.z);e.dir=Math.atan2(dx,dz);e.speed=0;}else{face(e,Math.atan2(dx,dz),dt,4);move(e,dx/d*e.speedK,dz/d*e.speedK,dt);}}
+  else{e.speed=0;e._wt-=dt;if(e._wt<=0){e._wt=rnd(4,12);if(e._ph!=='night'&&Math.random()<.6){e.homeX+=rnd(-2.5,2.5);e.homeZ+=rnd(-2.5,2.5);}else e.dir+=rnd(-1,1);}}
+  return;}
+ const hx=e.homeX??e.x,hz=e.homeZ??e.z;const dx=hx-e.x,dz=hz-e.z,d=Math.hypot(dx,dz);
+ if(d>1.8){const l=d||1;face(e,Math.atan2(dx,dz),dt,4);move(e,dx/l*.35,dz/l*.35,dt);}else{e.speed=0;if(Math.random()<dt*.15)e.dir+=rnd(-.4,.4);}}
+let lifeTalkTarget=null;
+function lifeTalkNear(){if(!player)return null;let best=null,bd=2.8;for(const e of ents){if(e===player||!e.alive||!(e.lifeTalk||e.isLifeNpc||e.rival))continue;const d=Math.hypot(e.x-player.x,e.z-player.z);if(d<bd){bd=d;best=e;}}return best;}
+let _useLbl='';function setUseLabel(t){if(t===_useLbl)return;_useLbl=t;const b=document.querySelector('#btns [data-b="use"]');if(b){if(!b.dataset.orig)b.dataset.orig=b.textContent;b.textContent=t||b.dataset.orig;}}
+function lifeHint(){if(!player)return '';const K=isTouch?'Tap ':'Press E — ';
+ if(lifeScene==='training'&&typeof trainHint==='function')return trainHint();
+ const n=lifeTalkNear();
+ if(lifeScene==='train'){setUseLabel(n?'TALK':'');return n?(isTouch?'Tap TALK — talk to ':'Press E — talk to ')+n.name:'Walk the car and talk · Skip when you are ready';}
+ const s=lifeSpotNear(player);
+ if(n&&(!s||Math.hypot(n.x-player.x,n.z-player.z)<Math.hypot(s.x-player.x,s.z-player.z))){setUseLabel('TALK');const r=n.townRole?TOWN_ROLES[n.townRole]:null;return (isTouch?'Tap TALK — ':'Press E — talk to ')+n.name+(r?` (${r.t})`:n.lifeId?' (family)':'');}
+ setUseLabel(s?'USE':'');
+ if(s)return K+s.label;if(player.z<-62)return isTouch?'Woods — tap GRAB to hunt or gather':'Woods — E to hunt or gather';
+ return isTouch?'Walk up to people to talk · visit home, market, work, the Justice Hall, or the fence':'E to talk to people · home, market, work, Justice Hall, fence';}
+function lifeInteract(){if(!(lifeMode&&!lifeArena)&&lifeScene!=='train')return false;
+ if(lifeScene==='training'&&typeof trainInteract==='function')return trainInteract();
+ const n=lifeTalkNear();
+ if(lifeScene==='train'){if(n){lifeOpenTalk(n);return true;}announce('Walk over to someone to talk, or Skip.');return true;}
+ const s=lifeSpotNear(player);
+ if(n&&(!s||Math.hypot(n.x-player.x,n.z-player.z)<Math.hypot(s.x-player.x,s.z-player.z))){lifeOpenTalk(n);return true;}
+ if(s){lifeOpenSpot(s);return true;}if(player&&player.z<-62){lifeOpenSpot({id:'woods',title:'The woods past the fence',label:'hunt or gather'});return true;}return false;}
+function lifeOpenTalk(npc){lifeTalkTarget=npc;if(npc.townId)return lifeTownTalk(npc);if(npc.rival&&typeof rivalTalk==='function')return rivalTalk(npc);if(npc.mentee&&typeof menteeTalk==='function')return menteeTalk(npc);
+ if(npc.lifeId)return lifeFamilyTalk(npc);return lifeOpenTalk0(npc);}
+function lifeFamilyTalk(npc){const f=LIFE.family.find(x=>x.id===npc.lifeId);if(!f)return;
+ const mood=f.hunger<30?'is hungry and trying not to show it':f.hp<50?'looks pale and tired':'is in good spirits';
+ openTalkBox(npc.name,`<p><b>${f.name}</b> (${f.rel}) ${mood}.</p><p>${pick(['"Did you see the bread prices?"','"Tell me something good that happened today."','"Don’t go past the fence alone."','"The neighbors were asking about you."'])}</p>`,[
+  {t:'Sit with them a while',fn:()=>{announce(pick(['You trade small stories until the kettle boils.','They lean on your shoulder for a minute.']));closeLifeTalk();}},
+  {t:'Step back',alt:1,fn:closeLifeTalk}]);}
+function closeTalkV2(){lifeTalkTarget=null;closeLifeTalk();lifeSave();}
+function townNpc(id){return LIFE.town&&LIFE.town.npcs.find(n=>n.id===id);}
+function townQuests(){LIFE.quests=LIFE.quests||{};return LIFE.quests;}
+function lifeTownTalk(e){const n=townNpc(e.townId);if(!n)return;const S=LIFE,Q=townQuests(),R=TOWN_ROLES[n.role]||TOWN_ROLES.idler,r=relOf(n.id);S.talked=S.talked||{};const today=S.talked[n.id]===S.day;
+ const elder=townNpc('elder'),baker=townNpc('baker');const acts=[];let body='';
+ const greet=r>=70?pick(['"There you are! I was hoping you’d come by."','"My favorite face on this street."']):r>=40?pick(['"Morning."','"Busy day?"','"Good to see you."']):n.role==='peacekeeper'?'"Keep moving, citizen."':pick(['"Hm? Oh. Hello."','"Can I help you?"']);
+ const mood=S.townMood==='win'?' There’s bunting on half the doors and everyone is a little louder.':S.townMood==='loss'?' Everyone speaks a little quieter since the Games.':'';
+ body=`<div class="who">${R.ic} ${R.t}${n.role==='friend'?'':''}</div>${relBar(r)}<p>${greet}${mood}</p>`;
+ const say=(txt,dr,extra)=>{relAdd(n.id,dr);if(extra)extra();openTalkBox(n.name,`<div class="who">${R.ic} ${R.t}</div>${relBar(relOf(n.id))}<p>${txt}</p>`,[{t:'Back',fn:()=>lifeTownTalk(e)},{t:'Goodbye',alt:1,fn:closeTalkV2}]);lifeSave();};
+ acts.push({t:today?'Chat a bit more':'💬 Chat',fn:()=>{const first=!today;S.talked[n.id]=S.day;say(townChat(n),first?4:1);}});
+ acts.push({t:'🗣 Any news or rumors?',fn:()=>{S.rumorDay=S.rumorDay||{};const fresh=S.rumorDay[n.id]!==S.day;S.rumorDay[n.id]=S.day;say(fresh?pick(RUMORS):'"That’s all I’ve heard today. Ask me tomorrow."',fresh?1:0);}});
+ if(S.food>0)acts.push({t:'🎁 Give a gift (1 food)',fn:()=>{S.food--;lifePaintHud();say(pick(['They take it with both hands. "You didn’t have to." You did, a little.','"For me? Well. I won’t forget this."']),9);}});
+ // role-specific favors and trades
+ if(n.role==='baker'){
+  if(!Q.bread)acts.push({t:`📜 Favor: deliver bread to ${elder?elder.name:'the old neighbor'}`,fn:()=>{Q.bread={state:'carry'};say(`"${elder?elder.name.split(' ')[0]:'The old one'} on your street can’t make it to the shop with those knees. Take this loaf to them? I’ll make it worth your while."`,2);}});
+  else if(Q.bread.state==='delivered')acts.push({t:'✅ Tell them the bread was delivered',fn:()=>{Q.bread.state='done';S.tokens+=4;S.food+=1;lifePaintHud();say('"Bless you. Here — four tokens and a heel of yesterday’s rye. Come by anytime."',10);}});
+  else if(Q.bread.state==='carry')acts.push({t:'(You are carrying the loaf)',alt:1,fn:()=>say('"Go on, before it goes stale!"',0)});
+  acts.push({t:'🍞 Buy a day-old loaf (1 token)',fn:()=>{if(S.tokens<1)return announce('Not enough tokens.');S.tokens--;S.food++;lifePaintHud();say('"Day-old is still bread." The loaf is warm anyway.',1);}});}
+ if(n.role==='elder'){
+  if(Q.bread&&Q.bread.state==='carry')acts.push({t:'🍞 Hand over the bread',fn:()=>{Q.bread.state='delivered';say('"Oh, from the bakery? You’re a good one. Sit, sit. When I was your age the bread had raisins in it, once a year."',8);}});
+  if(!Q.med)acts.push({t:'📜 "You sound unwell…"',fn:()=>{Q.med={state:'need'};say('"Just this cough. The merchant sells a tonic, but tokens are tokens." They wave it off. You can tell it is not nothing.',2);}});
+  else if(Q.med.state==='need'&&(S.meds||0)>0)acts.push({t:'💊 Give them the medicine',fn:()=>{S.meds--;Q.med.state='done';S.grain=(S.grain||0)+2;say('"You found the tonic? Here, take this grain. No — take it. I insist."',15);}});
+  acts.push({t:'🪑 Sit and listen to an old story',fn:()=>{say(pick(['"The first year they held the Games, nobody believed they would hold a second."','"My sister knitted a scarf for a tribute once. They wore it on the stage. Nobody else noticed. We did."','"Hope is a stubborn weed. It grows through anything, given a crack."']),3);}});}
+ if(n.role==='merchant'){
+  acts.push({t:'⚖ Sell 2 food for 5 tokens',fn:()=>{if(S.food<2)return announce('You need 2 food.');S.food-=2;S.tokens+=5;lifePaintHud();say('"Fair trade." The scale agrees.',1);}});
+  acts.push({t:'💊 Buy medicine (4 tokens)',fn:()=>{if(S.tokens<4)return announce('Not enough tokens.');S.tokens-=4;S.meds=(S.meds||0)+1;lifePaintHud();say('A small brown bottle. "Two spoons, not three."',1);}});
+  if(r>=60)acts.push({t:'🤝 Ask for a discount for regulars',fn:()=>{S.tokens+=2;lifePaintHud();say('"For you? Here’s two back from last time. Don’t tell anyone."',1);}});}
+ if(n.role==='peacekeeper'){
+  acts.push({t:'🛡 Ask about the fence',fn:()=>say(r>=60?'He lowers his voice. "Patrols are thin before midday. You didn’t hear it from me."':'"The fence is there for your protection." He does not look at the fence.',r>=60?1:2)});
+  acts.push({t:'Offer to carry the post bag (1 task)',fn:()=>{if(!lifeNeedAction())return;S.actions--;S.tokens+=2;lifePaintHud();say('You carry it to the hall and back. He nods, nearly human.',8);}});}
+ if(n.role==='friend'){
+  acts.push({t:'🏹 Spend time together (1 task)',fn:()=>{if(!lifeNeedAction())return;S.actions--;lifeSkill('hunt',.5);lifePaintHud();say(pick(['You sit on the rocks above the square and say nothing important for an hour. It is the best hour of the week.','You race to the well like you are ten. You lose. You claim you didn’t.']),7);}});
+  if(r>=50)acts.push({t:'🫶 Ask them to look in on your family',fn:()=>{S.friendHelp=S.friendHelp||-9;if(S.day-S.friendHelp<3)return say('"I was there yesterday! They’re fine. Mostly."',0);S.friendHelp=S.day;for(const f of S.family)if(f.hp>0&&!f.taken){f.hunger=Math.min(100,f.hunger+30);f.hp=Math.min(f.maxhp,f.hp+6);}say('"Already on it. I’ll bring soup tonight."',2);}});}
+ if(n.role==='hunter'){
+  acts.push({t:'🏹 Go hunting together (1 task)',fn:()=>{if(!lifeNeedAction())return;S.actions--;const got=1+(Math.random()<.5+relOf(n.id)/250?1:0)+(Math.random()<.3?1:0);S.food+=got;lifeSkill('hunt',1);lifePaintHud();say(`Past the fence, two sets of quiet feet. You come back with ${got} food between you.`,6);}});
+  if(r>=55)acts.push({t:'🪢 Learn a snare knot',fn:()=>{if(S.snareTip)return say('"You already know it. Practice it."',0);S.snareTip=1;lifeSkill('craft',1);say('"Loop, twist, tuck. Again. Again." By the tenth time your fingers know it.',3);}});}
+ if(n.role==='kid'){
+  acts.push({t:'🏃 Play tag',fn:()=>say(pick(['They shriek and run. You let them win. Mostly.','"You’re it!" You are it for a very long time.']),5)});
+  if(S.tokens>0)acts.push({t:'🍬 Buy them a sweet (1 token)',fn:()=>{S.tokens--;lifePaintHud();say('They stare at the sweet like it is a miracle. Possibly it is.',8);}});}
+ if(n.role==='teacher')acts.push({t:'📖 Ask for a lesson about wild plants (1 task)',fn:()=>{if(!lifeNeedAction())return;S.actions--;lifeSkill('forage',1);S.plantLesson=(S.plantLesson||0)+1;lifePaintHud();say('"Starwort: white, five points, mild. Duskberry: glossy, clustered — never." You copy it into the margins of your memory.',4);}});
+ if(['worker','shopper','idler'].includes(n.role))acts.push({t:'🤲 Offer to help with their load (1 task)',fn:()=>{if(!lifeNeedAction())return;S.actions--;const pay=1+(Math.random()*2|0);S.tokens+=pay;lifePaintHud();say(`They press ${pay} token${pay>1?'s':''} on you, and a smile.`,6);}});
+ acts.push({t:'Goodbye',alt:1,fn:closeTalkV2});
+ openTalkBox(n.name,body,acts);}
+function townChat(n){const S=LIFE;const D=Dof();const g=S.lastGames;
+ const L={baker:['"Flour’s short again. Rye it is, for everyone."','"The trick is to let the dough rest. Same with people."'],peacekeeper:['"Quiet day. Keep it that way."','"Curfew’s at dark. That includes you."'],friend:['"If you get reaped, I’m volunteering to throw a rock at the escort’s hat."','"Meet me at the fence tomorrow? I found a patch of berries nobody’s touched."'],merchant:['"Everything has a price. Most of it is too high."','"Salt’s up, cloth is down, gossip is free."'],kid:['"Is it true the Capitol has food that changes color?"','"I can whistle with two fingers! Watch!"'],elder:['"These knees have seen sixty winters and want to see sixty-one."','"Sit down, you make my neck ache."'],hunter:['"Wind’s from the east. Good day to be quiet."','"Saw deer tracks by the creek. Big ones."'],teacher:['"The children ask why. I teach them how to spell it."','"Reading is a door. Most people forget it opens both ways."']}[n.role]||[`"Another day at ${D.work}."`,'"Did you hear the bell this morning?"','"Weather’s turning."','"My cousin swears the bread is smaller this month."'];
+ let t=pick(L);if(g&&S.day-g.day<5)t+=g.winner&&g.winner.home?' "And a victor from our own streets! I still can’t believe it."':' "I keep thinking about the tributes."';if(S.victor)t+=' They glance at your new coat, then away.';return t;}
+function townReactGames(homeWon){LIFE.townMood=homeWon?'win':'loss';if(LIFE.rel)for(const k in LIFE.rel)LIFE.rel[k]=Math.min(100,LIFE.rel[k]+(homeWon?2:1));}
+function lifeFenceRisk(){const S=LIFE;const pkR=relOf('pk');const p=(townPhase()==='morning'?.06:.13)*(pkR>=60?.35:1);if(Math.random()<p){const fine=Math.min(S.tokens,2);S.tokens-=fine;relAdd('pk',-3);lifePaintHud();announce(`🛡 A patrol spots you at the fence. ${fine?`Fined ${fine} tokens.`:'A warning, this time.'}`);return true;}return false;}
+{const st=document.createElement('style');st.textContent=`.relBar{height:7px;border-radius:5px;background:#0006;overflow:hidden;margin:4px 0 2px}.relBar i{display:block;height:100%;background:linear-gradient(90deg,#c0392b,#f5b942,#5ad17a)}.relW{font-size:12px;opacity:.85}#lifeTalk .who{color:#f5b942;font-weight:700;font-size:12px}`;document.head.appendChild(st);}
+// ---- the bigger district hub ----
+function startLifeHub(opts={}){if(!LIFE)return;audio();specCleanup();lifeTeardownWorld();lifeMode=true;lifeArena=false;lifeScene='hub';gameMode='life';practice=false;homeActive=false;paused=false;
+ const D=Dof();FLAT=92;FLATY=.3;rebuildArena(D.biome,LIFE.seed|0);syncArenaSky();purgeCornucopias();if(zoneMesh)zoneMesh.visible=false;
+ clearWorld();clearProjs();items.forEach(i=>scene.remove(i.m));items=[];decorateLifeHub();
+ STORM_START=1e9;survK=0;hazActive=false;nextGiftT=1e9;time=40;zoneR=R;stopAnthem();
+ const st=lifeStats(),look=lifeLook();
+ player=makeEnt({name:LIFE.name,d:LIFE.d,hp:st.hp,spd:st.spd,str:st.str,stl:st.stl,look,weapon:'fists',pers:'player'},true);
+ const H0=LIFE.spots[0];ents.push(player);player.x=opts.atHome?H0.x+1:-4;player.z=opts.atHome?H0.z+1.5:3;player.y=H(player.x,player.z);player.dir=opts.atHome?0:Math.PI*.9;yaw=player.dir+Math.PI;pitch=0;camMode='third';
+ if(D.tag==='lumber'){player.weapon='axe';giveWeaponMesh(player.fig,'axe');}if(D.tag==='fish')player.rod=1;
+ if(D.tag==='textiles')player.cloth=Math.min(CLOTH_MAX,(player.cloth||0)+1);if(D.tag==='mine'){player.scrap=Math.min(8,(player.scrap||0)+2);player.charcoal=Math.min(8,(player.charcoal||0)+1);}
+ const seats=[[H0.x+2.2,H0.z+1.1],[H0.x-2.0,H0.z+.6],[H0.x+1.2,H0.z+2.4],[H0.x-1.4,H0.z+2.6]];
+ LIFE.family.forEach((f,i)=>{if(f.hp<=0||f.taken)return;const bm=i===0?pick(['Casual_Male','Worker_Male','Casual3_Female','Cowboy_Female']):i===1?pick(['Casual3_Female','Casual_Male','Elf']):pick(['Witch','Worker_Male','Casual_Male']);
+  const lk={model:bm,scale:f.rel.includes('sibling')?.86:f.rel==='grandparent'?.95:1,skin:pick(SKINS),hair:pick(HAIRS),cloth:PALETTES[(i+2)%PALETTES.length].c,acc:'none'};
+  const npc=makeEnt({name:f.name,d:LIFE.d,hp:f.hp,spd:.7,str:.7,stl:.5,look:lk,weapon:'fists',pers:'hider'},false);
+  npc.isLifeNpc=true;npc.lifeId=f.id;const sp=seats[i%seats.length];npc.homeX=sp[0];npc.homeZ=sp[1];npc.x=npc.homeX;npc.z=npc.homeZ;npc.y=H(npc.x,npc.z);npc.dir=rnd(0,6.28);ents.push(npc);});
+ spawnTownNpcs();
+ hideLifeUI();showGameUI();['campBtn','aidBtn','allyBtn'].forEach(id=>{if($(id))$(id).classList.add('hidden');});sponsorHud();
+ lifePaintHud();setCam();renderer.domElement.style.display='block';running=true;updateCount();
+ announce(opts.welcome||(LIFE.day===1?`First morning in District ${LIFE.d}. Your family is at home.`:`District ${LIFE.d} · Day ${LIFE.day}`));
+ lifeSave();}
+Object.assign(window.__game,{
+ townNpcsList:()=>ents.filter(e=>e.townId).map(e=>({id:e.townId,name:e.name,role:e.townRole,x:+e.x.toFixed(1),z:+e.z.toFixed(1),vis:e.fig.visible})),
+ townTalk:id=>{const e=ents.find(x=>x.townId===id);if(!e)return null;player.x=e.x+1.2;player.z=e.z;lifeOpenTalk(e);return {name:e.name,buttons:[...document.querySelectorAll('#lifeTalk .acts button')].map(b=>b.textContent)};},
+ talkButtons:()=>[...document.querySelectorAll('#lifeTalk:not(.hidden) .acts button')].map(b=>b.textContent),
+ talkClick:txt=>{const b=[...document.querySelectorAll('#lifeTalk:not(.hidden) .acts button')].find(b=>b.textContent.includes(txt));if(b){b.click();return b.textContent;}return null;},
+ talkText:()=>$('lifeTalk').innerText,lifeHintText:()=>lifeHint(),
+});
+{const _v2=window.__game.v2;window.__game.v2=()=>({..._v2(),houses:LIFE&&LIFE.town?LIFE.town.houses.length:0,npcs:ents.filter(e=>e.townId).length,quests:LIFE&&LIFE.quests});}
+Object.assign(window.__game,{
+ lifeTrainingCenter:()=>{lifeStartTrainingCenter();return LIFE.trainDay;},
+ trainBegin:id=>{const s=STATIONS.find(x=>x.id===id);trainBegin(s);return !!trainRun;},
+ trainHit:n=>{const R=trainRun;if(!R)return null;const d=R.st._d&&R.st._d[0];for(let i=0;i<n;i++)applyHit(player,d,R.st.dmg?30:20,0,1);return R.hits;},
+ trainPress:n=>{for(let i=0;i<n;i++)trainPress();return trainRun&&trainRun.presses;},
+ trainTime:x=>{trainTimingHit(x);return trainRun&&trainRun.tries;},
+ trainQuizAnswer:ok=>{const btn=[...document.querySelectorAll('#lifeTalk .acts button')];const q=trainRun&&trainRun.qs&&trainRun.qs[trainRun.tries.length];if(!q)return null;const right=q.o.find(o=>o[1])[0],wrong=q.o.find(o=>!o[1])[0];const b=btn.find(b=>b.textContent===(ok?right:wrong))||btn[0];b.click();return trainRun&&trainRun.tries;},
+ trainState:()=>({run:trainRun&&{id:trainRun.st.id,hits:trainRun.hits,t:trainRun.t},res:LIFE.trainRes,day:LIFE.trainDay,left:LIFE.trainLeft,allies:LIFE.preAllies,score:LIFE.trainScore}),
+ trainStations:()=>STATIONS.map(s=>({id:s.id,x:s.x,z:s.z})),
+ rivalsList:()=>ents.filter(e=>e.rival).map(e=>({name:e.name,d:e.d,career:e.rival.career,x:e.x,z:e.z})),
+ rivalTalk:i=>{const e=ents.filter(e=>e.rival)[i|0];if(!e)return null;lifeOpenTalk(e);return e.name;},
 });
