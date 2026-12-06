@@ -2345,7 +2345,7 @@ function lifeAdvanceDay0(){const S=LIFE;S.day++;S.actions=LIFE_ACTIONS;if(S.vict
  for(const f of S.family){if(f.hp<=0||f.taken)continue;f.hunger=Math.max(0,f.hunger-(S.victor?8:32));if(f.hunger<=0){f.hp=Math.max(0,f.hp-18);f.hunger=0;}else f.hp=Math.min(f.maxhp,f.hp+4);if(f.hp<=0)announce(`${f.name} is too weak to rise. The house is very quiet.`);}
  if(player){player.hunger=Math.min(100,player.hunger+20);player.thirst=Math.min(100,player.thirst+30);player.hp=Math.min(player.maxhp,player.hp+8);}
  lifeSave();lifePaintHud();
- if(!S.victor&&S.day%LIFE_REAP_EVERY===0){lifeStartReaping();return;}
+ if(S.day%LIFE_REAP_EVERY===0){lifeStartReaping();return;}
  announce(`Morning of day ${S.day}. The district wakes.`);}
 function lifePaintHud0(){const el=$('lifeHud');if(!el||!LIFE)return;const S=LIFE;const weak=S.family.filter(f=>f.hp>0&&!f.taken&&(f.hunger<30||f.hp<40)).length;
  el.textContent=`Day ${S.day} · District ${S.d} · ${S.tokens} tokens · Food ${S.food} · ${S.actions} task${S.actions===1?'':'s'} · ${S.entries} reaping ${S.entries===1?'entry':'entries'}${weak?` · ${weak} family need care`:''}${S.victor?' · Victor':''}`;
@@ -2364,7 +2364,7 @@ function openLifeStory(title,body,acts,opts={}){hideGameUI();if($('hint'))$('hin
  if(opts.skip)showLifeSkip(opts.skip);else hideLifeSkip();}
 function showLifeSkip(fn){const b=$('lifeSkip');if(!b)return;b.classList.remove('hidden');b.style.display='block';b.onclick=ev=>{ev.preventDefault();audio();fn();};}
 function hideLifeSkip(){const b=$('lifeSkip');if(!b)return;b.classList.add('hidden');b.style.display='none';b.onclick=null;}
-function startLifeTrain(){audio();lifeTeardownWorld();lifeMode=true;lifeArena=false;lifeScene='train';gameMode='life';practice=false;homeActive=false;paused=false;
+function startLifeTrain0(){audio();lifeTeardownWorld();lifeMode=true;lifeArena=false;lifeScene='train';gameMode='life';practice=false;homeActive=false;paused=false;
  if(!worldBuilt){rebuildArena(Dof().biome,LIFE.seed|0);syncArenaSky();}
  purgeCornucopias();if(zoneMesh)zoneMesh.visible=false;clearWorld();items.forEach(i=>scene.remove(i.m));items=[];
  STORM_START=1e9;survK=0;hazActive=false;time=40;stopAnthem();
@@ -2515,7 +2515,7 @@ function lifeFinishGames(win,by){running=false;if(document.pointerLockElement)do
   openLifeStory('Victor',`<p>${LIFE.name} of District ${LIFE.d} walks out of the arena. The noise is a physical thing.</p>
    <p>A house is already being painted at the end of a quiet street. Your family will eat. The Games will not take your name out of a bowl again.</p>
    <p>Survived ${LIFE.arenaTime} · ${LIFE.kills} defeated · Training ${LIFE.trainScore||'—'}</p><p>${fam}</p>`,[
-   {t:'Return to District '+LIFE.d,fn:()=>{startLifeHub({welcome:'The new house smells of varnish and bread. People look at you differently.'});}},
+   {t:'Begin the Victory Tour',fn:()=>lifeStartTour()},
    {t:'Home screen',alt:1,fn:()=>{lifeSave();openLifeMenu();}}]);}
  else{LIFE.dead=true;LIFE.phase='dead';try{localStorage.setItem(LIFE_KEY,JSON.stringify(LIFE));}catch(e){}
   const killed=by?(by.name||by):'the arena';
@@ -2541,6 +2541,9 @@ function lifeResume(){const p=LIFE.phase||'life';
  if(p==='interview')return lifeStartInterview();
  if(p==='arena')return openLifeStory('The arena is waiting',`<p>You were about to step in. The field is still there.</p>`,[{t:'Enter the arena',fn:startLifeArena},{t:'Back',alt:1,fn:openLifeMenu}]);
  if(p==='reaped')return lifeStartReaping();
+ if(p==='tour'){if(LIFE.tour&&!LIFE.tour.done)return startLifeTrain('tour');return lifeStartTour();}
+ if(p==='victor')return lifeStartTour();
+ if(p==='mentorReap'||p==='mentorTrain'||p==='mentorGames'){if(LIFE.mentor){if(p==='mentorGames')return mentorStart();return startLifeTrain('mentor');}}
  startLifeHub({welcome:`District ${LIFE.d} · Day ${LIFE.day}. The kettle is on.`});}
 function lifeDebugState(){return LIFE?{name:LIFE.name,d:LIFE.d,day:LIFE.day,tokens:LIFE.tokens,food:LIFE.food,entries:LIFE.entries,tesserae:LIFE.tesserae,actions:LIFE.actions,phase:LIFE.phase,favor:LIFE.favor,trainScore:LIFE.trainScore,victor:LIFE.victor,dead:LIFE.dead,tips:LIFE.tips,skills:LIFE.skills,stats:LIFE.stats,look:LIFE.look,family:LIFE.family.map(f=>({name:f.name,rel:f.rel,hunger:f.hunger,hp:f.hp,taken:!!f.taken})),scene:lifeScene,mode:lifeMode,arena:!!lifeArena,partner:LIFE.partner}:null;}
 
@@ -2644,7 +2647,7 @@ function specCam(dt){const S=specMode;if(!S||!player)return;let t=S.target;if(!t
  else{const back=7.5,up=3.6;want.set(t.x-Math.sin(t.dir)*back,hy+up,t.z-Math.cos(t.dir)*back);look.set(t.x,hy,t.z);}
  want.y=Math.max(want.y,H(want.x,want.z)+1.2);
  const k=1-Math.exp(-dt*(mode==='top'?3:4.5));S.pos.lerp(want,S.t<.2?1:k);S.look.lerp(look,S.t<.2?1:Math.min(1,k*1.6));
- camera.position.copy(S.pos);camera.lookAt(S.look);
+ camera.position.copy(S.pos);camera.lookAt(S.look);if(S.shake>0){camera.position.x+=rnd(-.35,.35)*S.shake;camera.position.y+=rnd(-.25,.25)*S.shake;}if(S.weatherT>0){scene.fog.far=Math.min(scene.fog.far,70);scene.fog.near=8;scene.fog.color.lerp(new THREE.Color(0x56606a),.6);}
  if(t.tag)t.tag.visible=!(mode==='drama'||mode==='replay');
  player.x=S.look.x;player.z=S.look.z;player.y=S.look.y;specLod();
  S.free.x=S.pos.x;S.free.y=Math.max(S.pos.y,20);S.free.z=S.pos.z;S.free.yaw=camera.rotation.y;
@@ -2682,7 +2685,7 @@ function specBuildUI(){if(specUIBuilt)return;specUIBuilt=true;
 #specEnd{position:fixed;inset:0;z-index:30;background:#0a0c10ee;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;font-family:system-ui,sans-serif}
 #specEnd .big{font-size:20px;color:#f5b942}#specEnd .hl{max-height:40vh;overflow:auto;font-size:13px;opacity:.9;margin:8px 0}#specEnd .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#specEnd button{min-height:46px;padding:10px 18px;border-radius:14px;border:0;background:#f5b942;color:#111;font-weight:800}#specEnd button.alt{background:#333;color:#fff}
 #sKeys{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 56px);font-size:11px;opacity:.75;background:#0008;padding:3px 8px;border-radius:8px;white-space:nowrap}
-@media (max-width:520px){#specUI .sBtns button{min-width:44px;padding:6px 8px;font-size:12px}#sCard{max-width:50vw;top:calc(max(8px,env(safe-area-inset-top)) + 84px)}#sList,#sPal{top:calc(max(8px,env(safe-area-inset-top)) + 84px)}}`;document.head.appendChild(css);
+@media (max-width:520px){#specUI .sBtns button{min-width:44px;padding:6px 8px;font-size:12px}#sCard{max-width:50vw;top:calc(max(8px,env(safe-area-inset-top)) + 124px)}#sList,#sPal{top:calc(max(8px,env(safe-area-inset-top)) + 124px)}}`;document.head.appendChild(css);
  const u=document.createElement('div');u.id='specUI';u.className='hidden';u.innerHTML=`<div class="sTop"><span class="chip live">● LIVE</span><span class="chip" id="sCam">AUTO</span><span class="chip" id="sInfo"></span><span class="chip gold" id="sRate"></span></div>
 ${isTouch?'':'<div id="sKeys">←/→ tribute · C camera · T overhead · V free cam (WASD/QE, drag) · X speed · L list · G events · R replay · Esc leave</div>'}<div id="sCard"></div><div id="sList" class="hidden"></div><div id="sPal" class="hidden"></div>
 <div class="sBtns"><button data-c="prev">◀</button><button data-c="next">▶</button><button data-c="cam" id="sbCam">🎥 CAM</button><button data-c="free" id="sbFree">🕊 FREE</button><button data-c="speed" id="sbSpd">⏩ 1×</button><button data-c="list" id="sbList">👥 LIST</button><button data-c="replay">⏪ REPLAY</button><button data-c="pal" id="sbPal" class="hidden">⚡ EVENTS</button><button data-c="leave" class="warn" id="sbLeave">⏏ LEAVE</button></div>`;
@@ -3129,6 +3132,93 @@ function trainArenaApply(P,L){const r=L.trainRes||{};if(!P)return;const two=k=>(
  if(two('fire')){P.wood=Math.min(woodMax(P),(P.wood||0)+3);P.charcoal=(P.charcoal||0)+1;}if(two('snare'))P.rope=(P.rope||0)+1;if(two('plants'))P.meds=(P.meds||0)+1;if(r.climb)P.climbStam=100+r.climb*15;}
 function trainAfterSpawn(opts){const L=opts.life;if(!L||!LIFE)return;const R=LIFE.rivals||[];const byD={};for(const r of R)(byD[r.d]=byD[r.d]||[]).push(r);
  for(const e of ents){if(e.isPlayer||e.isDummy)continue;if(e.d===LIFE.d&&LIFE.partner){e.name=LIFE.partner.name;refreshTag(e);continue;}const q=byD[e.d]&&byD[e.d].shift();if(q){e.name=q.name;refreshTag(e);if((LIFE.preAllies||[]).some(a=>a.name===q.name)){joinTeam(e,player);}}}}
+// ---- Victory Tour ----
+const TOUR_SCENE={rich:['Flower petals on the platform, a band in matching coats, and a crowd that cheers on the beat.','Polished stone, banners, and a mayor who shakes your hand like a contract.'],mid:['Work clothes under borrowed scarves. The applause is real, but tired.','A crowd that came straight from the shift whistle. Some of them are still holding tools.'],poor:['Thin faces packed into a square smaller than yours. Peacekeepers outnumber the bunting.','Rain, a sagging stage, and a silence that listens harder than any cheering.']};
+function tourWealth(d){return d<=2?'rich':d<=6?'mid':'poor';}
+function lifeStartTour(){const S=LIFE;S.victor=1;S.phase='tour';const others=[];for(let d=12;d>=1;d--)if(d!==S.d)others.push(d);
+ const fallen=others.filter(()=>Math.random()<.5);const stops=[...new Set([...fallen.slice(0,3),...others])].slice(0,5).sort((a,b)=>b-a);
+ S.tour={stops,i:0,favor:Math.round(S.favor||40),unrest:10,log:[],done:false};lifeSave();
+ openLifeStory('The Victory Tour',`<p>Six months later, the Capitol sends a train. A victor is supposed to be seen — in every district that lost someone to make you one.</p><p>Stops: ${stops.map(d=>'District '+d).join(' → ')} → the Capitol.</p><p>${LIFE_ESCORT.n} has already planned your smiles. ${Ment().n} has already planned to drink through most of them.</p>`,[{t:'Board the tour train',fn:()=>startLifeTrain('tour')}],{skip:()=>startLifeTrain('tour')});}
+function tourNextStop(){const S=LIFE,T=S.tour;if(!T)return lifeStartTour();closeLifeTalk();hideLifeSkip();running=false;
+ if(T.i>=T.stops.length)return tourCapitol();const d=T.stops[T.i];const D=DISTRICTS[d-1];const w=tourWealth(d);const fam=T.i%2===0;
+ openLifeStory(`District ${d} · ${D.n}`,`<div class="who">Victory Tour · stop ${T.i+1} of ${T.stops.length}</div><p>${pick(TOUR_SCENE[w])}</p>${fam?`<p>On a raised platform to the side stand the families of District ${d}’s two tributes. One of them holds a folded coat that you recognize from the arena.</p>`:''}<p>${LIFE_ESCORT.n} presses a card into your hand. The words on it were written in the Capitol.</p>`,[
+  {t:'📜 Read the card, word for word',fn:()=>tourSpeech('card')},
+  {t:`🕯 Speak about District ${d}’s fallen tributes by name`,fn:()=>tourSpeech('honor')},
+  {t:'🏠 Talk about home and what the Games cost',fn:()=>tourSpeech('heart')}],{skip:()=>tourSpeech('card')});}
+function tourSpeech(k){const S=LIFE,T=S.tour,d=T.stops[T.i];const w=tourWealth(d);
+ const fx={card:{f:6,u:-2,r:-1,txt:'The words come out smooth and empty. The crowd applauds when the card tells them to.'},honor:{f:-3,u:6,r:6,txt:'You say their names. The square goes so quiet you can hear the flags. Somewhere at the back, a woman starts to cry and does not stop.'},heart:{f:2,u:2,r:3,txt:'You talk about kitchen tables and long winters. People nod. A few of them look surprised to be spoken to.'}}[k];
+ T.favor=Math.max(0,Math.min(100,T.favor+fx.f+(w==='rich'&&k==='card'?3:0)));T.unrest=Math.max(0,Math.min(100,T.unrest+fx.u+(w==='poor'&&k!=='card'?3:0)));S.repute=(S.repute||0)+fx.r;
+ const ev=w==='poor'||k==='honor';T.log.push({d,k});lifeSave();
+ const after=ev?`<p>As you step back, an old man in the front row takes off his cap and holds it to his chest. Then another. Then a whole row. The Peacekeepers start moving.</p>`:`<p>The mayor presents you with a plaque. It is heavier than it looks.</p>`;
+ openLifeStory(`District ${d}`,`<p>${fx.txt}</p>${after}<p class="small">Capitol favor ${T.favor} · District unrest ${T.unrest}</p>`,ev?[
+  {t:'Nod to them, slowly',fn:()=>{T.unrest=Math.min(100,T.unrest+5);T.favor=Math.max(0,T.favor-4);tourAfterStop('You nod. The caps stay raised until the curtain falls. Backstage, nobody will meet your eyes.');}},
+  {t:'Look away and wave to the cameras',fn:()=>{T.favor=Math.min(100,T.favor+3);tourAfterStop('You wave. The caps go back on heads. The Peacekeepers stop moving. It feels like losing something.');}}]:
+  [{t:'Back to the train',fn:()=>tourAfterStop('')}],{skip:()=>tourAfterStop('')});}
+function tourAfterStop(msg){const T=LIFE.tour;T.i++;lifeSave();if(msg)announce(msg);if(T.i>=T.stops.length)return tourCapitol();startLifeTrain('tour');}
+function tourMontage(){const T=LIFE.tour;while(T.i<T.stops.length){T.log.push({d:T.stops[T.i],k:'card'});T.favor=Math.min(100,T.favor+3);T.i++;}lifeSave();tourCapitol();}
+function tourCapitol(){const S=LIFE,T=S.tour;closeLifeTalk();hideLifeSkip();lifeTeardownWorld();running=false;
+ openLifeStory('The Capitol celebration',`<p>A mansion with a ceiling painted like a sky that never rains. Tables of food you cannot name, and people who eat it like it is nothing.</p><p>${LIFE_GAME.n} raises a glass to you from across the hall. ${T.unrest>30?'Someone mentions, too casually, how lively the districts were this tour.':'Everyone agrees the tour was lovely.'}</p>`,[
+  {t:'💃 Dance and charm the sponsors',fn:()=>tourEnd('charm')},{t:'🌙 Slip out to the balcony',fn:()=>tourEnd('balcony')},{t:'🍷 Ask the Head Gamemaker about next year',fn:()=>tourEnd('gm')}],{skip:()=>tourEnd('charm')});}
+function tourEnd(k){const S=LIFE,T=S.tour;if(k==='charm')T.favor=Math.min(100,T.favor+8);if(k==='gm')S.gmChat=1;T.done=true;S.favor=T.favor;S.phase='life';S.victor=1;S.tourDone=(S.tourDone||0)+1;lifeSave();
+ const end=k==='balcony'?'The city glitters below like a jewelry case. You count the dark spaces between the lights.':k==='gm'?`${LIFE_GAME.n} smiles. "Next year? Next year you get to help. Victors mentor. Did nobody tell you?"`:'You dance until your feet ache and smile until your face does.';
+ openLifeStory('Home again',`<p>${end}</p><p>The train brings you back to District ${S.d} and a house in the Victors’ Village with too many rooms.</p><p>Capitol favor ${T.favor} · unrest you stirred ${T.unrest}${T.unrest>40?' — some people at home will thank you for it quietly. Others will not.':''}</p><p><b>From now on, at each reaping you will be your district’s mentor.</b></p>`,[{t:'Go home to the Victors’ Village',fn:()=>startLifeHub({atHome:true,welcome:'The Victors’ Village. Quiet, clean, and very large.'})}],{skip:()=>startLifeHub({atHome:true})});}
+// ---- Mentoring ----
+const MENTOR_GIFTS=[{k:'food',n:'🍞 Food parcel',c:15},{k:'drink',n:'💧 Water',c:15},{k:'meds',n:'💊 Medicine',c:35},{k:'bandages',n:'🩹 Bandages',c:20},{k:'knife',n:'🔪 Knife',c:30},{k:'spear',n:'🗡 Spear',c:40},{k:'bow',n:'🏹 Bow',c:55},{k:'rope',n:'🪢 Rope',c:12}];
+const MENTOR_TIPS=[{k:'hide',n:'🤫 "Hide tonight"'},{k:'water',n:'💧 "Find water"'},{k:'fight',n:'⚔ "Take the fight"'},{k:'run',n:'🏃 "Run, now"'}];
+function lifeMentorReaping(){const S=LIFE;S.phase='mentorReap';lifeSave();running=false;closeLifeSheet();closeLifeTalk();const career=S.d<=2||S.d===4;
+ const mk=g=>{const vol=career&&Math.random()<.7;return {name:reapName(),g,career:vol,vol,trait:vol?'confident':pick(['scared','stubborn','clever','quiet']),adv:null,focus:null};};
+ const ms=[mk('f'),mk('m')];S.mentor={mentees:ms,money:Math.round(20+(S.favor||30)*.4),cycle:(S.mentor&&S.mentor.cycle||0)+1,gifts:0};S.mentorCycles=(S.mentorCycles||0)+1;lifeSave();
+ openLifeStory('The reaping — from the stage',`<div class="who">District ${S.d} · Day ${S.day}</div><p>This year you sit on the stage, in the victors’ chairs, and watch the bowls instead of fearing them.</p>${ms.map(m=>`<p>${m.g==='f'?'Girls’ bowl':'Boys’ bowl'}: <b>${m.name}</b>${m.vol?' — a volunteer pushes forward and takes the place':''}.</p>`).join('')}<p>${LIFE_ESCORT.n} turns to you with a bright, practiced face. "Your tributes, mentor."</p>`,[{t:'Board the train as their mentor',fn:()=>{S.phase='mentorTrain';lifeSave();startLifeTrain('mentor');}}],{skip:()=>{S.phase='mentorTrain';lifeSave();startLifeTrain('mentor');}});}
+function menteeTalk(e){const M=LIFE.mentor;const m=M.mentees[e.mentee.idx];const line={scared:'"I can’t stop shaking. Is that normal? Tell me that’s normal."',stubborn:'"I don’t need a speech. I need something that works."',clever:'"What do the Gamemakers actually want? Not the official answer."',quiet:'They watch the window and wait for you to talk first.',confident:'"I trained for this. Just keep the sponsors happy and stay out of my way."'}[m.trait];
+ if(!m.adv){openTalkBox(m.name,`<div class="who">Your tribute · ${m.trait}${m.vol?' · volunteer':''}</div><p>${line}</p><p>What advice do you give?</p>`,[
+  {t:'"Edges and water. Don’t go to the middle."',fn:()=>mentorAdvise(e,'survive')},{t:'"Be someone the sponsors remember."',fn:()=>mentorAdvise(e,'sponsor')},{t:'"Show the Gamemakers one real skill."',fn:()=>mentorAdvise(e,'train')},{t:'Later',alt:1,fn:closeLifeTalk}]);return;}
+ if(!m.focus){openTalkBox(m.name,`<p>"And in training? What should I spend the days on?"</p>`,[
+  {t:'⚔ Weapons',fn:()=>mentorFocus(e,'weapons')},{t:'🌿 Survival skills',fn:()=>mentorFocus(e,'survival')},{t:'🎨 Hiding and camouflage',fn:()=>mentorFocus(e,'hiding')},{t:'🤝 Make allies',fn:()=>mentorFocus(e,'allies')}]);return;}
+ openTalkBox(m.name,`<p>"${pick(['Thanks. I think.','I’ll remember it.','Okay. Okay. I can do that.'])}"</p><p class="small">Advice: ${m.adv} · Training focus: ${m.focus}</p>`,[{t:'Step back',fn:closeLifeTalk}]);}
+function mentorAdvise(e,k){const m=LIFE.mentor.mentees[e.mentee.idx];m.adv=k;lifeSave();menteeTalk(e);}
+function mentorFocus(e,k){const m=LIFE.mentor.mentees[e.mentee.idx];m.focus=k;lifeSave();closeLifeTalk();announce(`${m.name} will focus on ${k}.`);mentorDone();}
+function mentorDone(){const M=LIFE.mentor;if(M.mentees.every(m=>m.adv&&m.focus)){showLifeSkip(()=>mentorFundraise());announce('Both tributes are ready. Tap Skip to arrive at the Capitol.');}}
+function mentorFundraise(i=0){const S=LIFE,M=S.mentor;closeLifeTalk();hideLifeSkip();lifeTeardownWorld();running=false;M.mentees.forEach(m=>{if(!m.adv)m.adv='survive';if(!m.focus)m.focus='survival';});
+ if(i>=2){lifeSave();return openLifeStory('The Games begin',`<p>Training scores are posted. Interviews are aired. Your tributes rise into the arena on round plates while you sit in the mentors’ lounge with a sponsor ledger.</p><p>Sponsor money raised: <b>${Math.floor(M.money)}</b>. Every gift costs. Spend it well.</p>`,[{t:'📺 Watch and mentor',fn:()=>mentorStart()}],{skip:()=>mentorStart()});}
+ const m=M.mentees[i];openLifeStory('Sponsor party',`<div class="who">Raising money · ${i+1} of 2</div><p>A sponsor in a coat of feathers asks why they should spend a single token on <b>${m.name}</b>.</p>`,[
+  {t:`"${m.name} is tougher than they look."`,fn:()=>{M.money+=m.trait==='stubborn'||m.career?30:18;mentorFundraise(i+1);}},
+  {t:'"Because the story is better if they win."',fn:()=>{M.money+=m.adv==='sponsor'?34:22;mentorFundraise(i+1);}},
+  {t:'Tell them about your own Games',fn:()=>{M.money+=12+Math.round((S.favor||30)*.3);mentorFundraise(i+1);}}],{skip:()=>{M.money+=18;mentorFundraise(i+1);}});}
+function mentorStart(){const S=LIFE,M=S.mentor;S.phase='mentorGames';lifeSave();specStart('mentor',{homeD:S.d,names:M.mentees.map(m=>m.name),mentees:M.mentees.map((m,idx)=>({...m,idx})),money:M.money,onEnd:res=>mentorOutcome(res)});}
+function menteeApply(e,m){e.menteeBoost=0;if(m.adv==='survive'){e.maxhp+=10;e.hp=e.maxhp;e.menteeBoost+=.12;}if(m.adv==='train'){e.str*=1.08;e.menteeBoost+=.1;}if(m.adv==='sponsor'){e.favor=(e.favor||30)+15;e.menteeBoost+=.06;}
+ if(m.focus==='weapons'&&e.weapon==='fists'){e.weapon=pick(['knife','spear']);e.ammo=WEAPONS[e.weapon].ammoN||0;giveWeaponMesh(e.fig,e.weapon);e.menteeBoost+=.1;}
+ if(m.focus==='survival'){e.hunger=100;e.thirst=100;e.menteeBoost+=.08;}if(m.focus==='hiding'){e.stl=Math.min(1,(e.stl||.5)+.25);e.pers='hider';e.P=PERS.hider;e.menteeBoost+=.12;}
+ if(m.focus==='allies'){const o=ents.find(x=>!x.isPlayer&&!x.homeTrib&&x.d!==e.d&&!x.ally);if(o){e.ally=e.ally||900+e.d;o.ally=e.ally;}e.menteeBoost+=.08;}}
+function mentorStep(dt){const S=specMode;if(!S)return;const mine=specAlive().filter(e=>e.mentee);S.money+=dt*mine.length*.35;S.pend=S.pend||[];
+ for(const p of S.pend){if(p.done)continue;const t=p.t;if(p.g.opened){p.done=1;if(t.alive&&Math.hypot(t.x-p.g.x,t.z-p.g.z)<4){S.giftsOpened=(S.giftsOpened||0)+1;announce(`🪂 ${t.name} grabbed your gift.`);}continue;}if(!t.alive){p.done=1;continue;}if(p.g.landed){t.tx=p.g.x;t.tz=p.g.z;}if(p.g.landed&&(Math.hypot(t.x-p.g.x,t.z-p.g.z)<2.4||time>p.until)){p.done=1;openGift(t,p.g);announce(`🪂 ${t.name} opened your gift.`);S.giftsOpened=(S.giftsOpened||0)+1;}}
+ S.tipT=Math.max(0,(S.tipT||0)-dt);}
+function mentorGift(k){const S=specMode;if(!S||S.kind!=='mentor')return false;const t=S.target&&S.target.mentee&&S.target.alive?S.target:specAlive().find(e=>e.mentee);if(!t){announce('None of your tributes are alive to receive it.');return false;}
+ const G=MENTOR_GIFTS.find(x=>x.k===k);if(!G)return false;if(S.money<G.c){announce('Not enough sponsor money.');return false;}S.money-=G.c;const g=dropGift(t,{contents:[k],force:true});if(!g)return false;g.x=t.x+.9;g.z=t.z+.6;g.landY=H(g.x,g.z);S.pend=S.pend||[];S.pend.push({g,t,until:time+9});S.gifts=(S.gifts||0)+1;if(LIFE&&LIFE.mentor)LIFE.mentor.gifts++;specSetTarget(t);S.cam='follow';announce(`🪂 You send ${G.n} to ${t.name}.`);specPaint(true);return true;}
+function mentorTip(k){const S=specMode;if(!S||S.kind!=='mentor')return false;if(S.tipT>0){announce('They can’t hear you again so soon.');return false;}const t=S.target&&S.target.mentee&&S.target.alive?S.target:specAlive().find(e=>e.mentee);if(!t)return false;S.tipT=20;
+ if(k==='hide'){t.pers='hider';t.P=PERS.hider;t.hiding=true;}if(k==='water'){t.thirst=Math.min(100,t.thirst+10);const s=nearestShore?nearestShore(t):null;if(s){t.tx=s[0]??s.x;t.tz=s[1]??s.z;}}if(k==='fight'){t.pers='hunter';t.P=PERS.hunter;}if(k==='run'){t.target=null;t.state='flee';t.tx=t.x+rnd(-30,30);t.tz=t.z+rnd(-30,30);}
+ announce(`📨 A note in a gift tin: ${MENTOR_TIPS.find(x=>x.k===k).n}`);return true;}
+function specPaintPal(P,force){const S=specMode;if(!S)return;if(S.kind==='gm'&&typeof gmPaintPal==='function')return gmPaintPal(P,force);
+ if(S.kind!=='mentor')return;if(!force&&P._t&&performance.now()-P._t<500)return;P._t=performance.now();const t=S.target;const ok=t&&t.mentee&&t.alive;
+ P.innerHTML=`<h4>🪂 Sponsor gifts</h4><div class="sub">💰 ${Math.floor(S.money)} · ${ok?'to '+t.name:'select one of your tributes ⭐'}</div><div class="pal">${MENTOR_GIFTS.map((g,i)=>`<button data-g="${g.k}" ${!ok||S.money<g.c?'disabled':''}>${g.n}<br><small>${g.c} · key ${i+1}</small></button>`).join('')}</div><h4>📨 Advice</h4><div class="pal">${MENTOR_TIPS.map(m=>`<button data-tip="${m.k}" ${!ok||S.tipT>0?'disabled':''}>${m.n}</button>`).join('')}</div>`;
+ P.querySelectorAll('[data-g]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();mentorGift(b.dataset.g);});P.querySelectorAll('[data-tip]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();mentorTip(b.dataset.tip);specPaint(true);});}
+function specPalKey(n){const S=specMode;if(!S)return;if(S.kind==='mentor'){const g=MENTOR_GIFTS[n-1];if(g)mentorGift(g.k);}else if(S.kind==='gm'&&typeof gmPalKey==='function')gmPalKey(n);}
+function mentorOutcome(res){const S=LIFE,M=S.mentor;const won=res.winner&&res.winner.mentee;if(won)S.mentorWins=(S.mentorWins||0)+1;townReactGames(!!won);S.lastGames={winner:res.winner,home:res.home,day:S.day};
+ const lines=res.home.map(h=>`<p>${h.won?'🏆':'✝'} <b>${h.name}</b> — ${h.won?'comes home a victor. Your victor.':'does not come home.'}${h.kills?` (${h.kills} defeated)`:''}</p>`).join('');
+ S.phase='life';S.mentor=null;S.favor=Math.min(100,(S.favor||30)+(won?15:2));lifeSave();
+ openLifeStory(won?'Your tribute won!':'The Games are over',`<p>${res.winner?`Victor: <b>${res.winner.name}</b>, District ${res.winner.d}.`:'No victor.'}</p>${lines}<p>${won?'The train home is loud with music. You sit with your new victor and teach them how to breathe again.':'You ride home alone in a car built for three. The families will want to see you. You go to every door.'}</p><p class="small">Gifts sent: ${res.money!=null?'':''}${(specMode&&specMode.gifts)||''}</p>`,[{t:'Back to the Victors’ Village',fn:()=>startLifeHub({atHome:true,welcome:won?'A second house in the Victors’ Village is being painted.':'The village is very quiet.'})}],{skip:()=>startLifeHub({atHome:true})});}
+// train modes: tribute / tour / mentor
+function startLifeTrain(mode){mode=mode||(LIFE.phase==='tour'?'tour':LIFE.phase==='mentorTrain'?'mentor':'tribute');startLifeTrain0();if(mode==='tribute')return;
+ const part=ents.find(e=>e.lifeTalk==='partner');const ment=ents.find(e=>e.lifeTalk==='mentor');const esc=ents.find(e=>e.lifeTalk==='escort');
+ if(mode==='tour'){if(part){scene.remove(part.fig);ents.splice(ents.indexOf(part),1);}if(ment)ment.lifeTalk='tourMentor';if(esc)esc.lifeTalk='tourEscort';const T=LIFE.tour;const d=T.stops[T.i];
+  if($('lifeHud'))$('lifeHud').textContent=`Victory Tour · next stop District ${d} (${T.i+1}/${T.stops.length}) · favor ${T.favor} · unrest ${T.unrest}`;
+  showLifeSkip(()=>tourNextStop());openTalkBox('The Victory Tour',`<p>The same brass fittings, a different kind of quiet. Next stop: <b>District ${d}</b>.</p><p>Walk the car and talk, or tap Skip to arrive.</p>`,[{t:'Arrive at District '+d,fn:()=>tourNextStop()},{t:'Skip ahead to the Capitol',alt:1,fn:()=>tourMontage()},{t:'Look around',alt:1,fn:closeLifeTalk}]);return;}
+ if(mode==='mentor'){if(ment){scene.remove(ment.fig);ents.splice(ents.indexOf(ment),1);}if(part){scene.remove(part.fig);ents.splice(ents.indexOf(part),1);}const M=LIFE.mentor;
+  M.mentees.forEach((m,idx)=>{const lk={model:m.g==='f'?pick(['Casual3_Female','Cowboy_Female','Soldier_Female']):pick(['Casual_Male','Worker_Male','Ninja_Male']),scale:.92,skin:pick(SKINS),hair:pick(HAIRS),cloth:PALETTES[(LIFE.d+idx)%PALETTES.length].c,acc:'none'};
+   const e=makeEnt({name:m.name,d:LIFE.d,hp:90,spd:.8,str:.9,stl:.5,look:lk,weapon:'fists',pers:'hider'},false);e.isLifeNpc=true;e.mentee={idx};e.x=idx?-4:0;e.z=idx?-.85:-.85;e.y=trainFloorY;e.dir=0;ents.push(e);});
+  if($('lifeHud'))$('lifeHud').textContent=`Mentor · District ${LIFE.d} · talk to both tributes`;hideLifeSkip();mentorDone();
+  openTalkBox('The train — as mentor',`<p>You take the seat by the window. The one the old victor took, the year you rode this train scared.</p><p>Your tributes, <b>${M.mentees[0].name}</b> and <b>${M.mentees[1].name}</b>, are waiting for you to say something useful. Walk over and talk to each of them.</p>`,[{t:'Get up',fn:closeLifeTalk}]);}}
+function tourTrainTalk(npc){if(npc.lifeTalk==='tourEscort'){openTalkBox(LIFE_ESCORT.n,`<p>"Twelve outfits, eleven speeches, one smile. Well — a few smiles. Please use the cards. The cards are your friends."</p>`,[{t:'Nod',fn:closeLifeTalk}]);return true;}
+ if(npc.lifeTalk==='tourMentor'){openTalkBox(Ment().n,`<p>"Every stop is a test you didn’t sign up for. The Capitol is watching how you speak to people it would rather you didn’t understand."</p>`,[{t:'"And if I fail it?"',fn:()=>{openTalkBox(Ment().n,'<p>"Then they will notice. That is the only thing worse than being noticed."</p>',[{t:'Sit back',fn:closeLifeTalk}]);}},{t:'Step back',alt:1,fn:closeLifeTalk}]);return true;}return false;}
 Object.assign(window.__game,{
  townNpcsList:()=>ents.filter(e=>e.townId).map(e=>({id:e.townId,name:e.name,role:e.townRole,x:+e.x.toFixed(1),z:+e.z.toFixed(1),vis:e.fig.visible})),
  townTalk:id=>{const e=ents.find(x=>x.townId===id);if(!e)return null;player.x=e.x+1.2;player.z=e.z;lifeOpenTalk(e);return {name:e.name,buttons:[...document.querySelectorAll('#lifeTalk .acts button')].map(b=>b.textContent)};},
@@ -3149,3 +3239,11 @@ Object.assign(window.__game,{
  rivalsList:()=>ents.filter(e=>e.rival).map(e=>({name:e.name,d:e.d,career:e.rival.career,x:e.x,z:e.z})),
  rivalTalk:i=>{const e=ents.filter(e=>e.rival)[i|0];if(!e)return null;lifeOpenTalk(e);return e.name;},
 });
+Object.assign(window.__game,{
+ startTour:()=>{lifeStartTour();return LIFE.tour;},tourState:()=>LIFE&&LIFE.tour,
+ menteeTalk:i=>{const e=ents.find(x=>x.mentee&&x.mentee.idx===i);if(!e)return null;player.x=e.x+1.4;player.z=0;player.dir=-Math.PI/2;yaw=player.dir+Math.PI;lifeOpenTalk(e);return [...document.querySelectorAll('#lifeTalk .acts button')].map(b=>b.textContent);},
+ mentorState:()=>LIFE&&LIFE.mentor,mentorGift:k=>mentorGift(k),mentorTip:k=>mentorTip(k),
+ specGifts:()=>specMode?{sent:specMode.gifts||0,opened:specMode.giftsOpened||0,money:Math.floor(specMode.money)}:null,
+});
+Object.assign(window.__game,{gmEvent:k=>gmEvent(k),openGmSetup:()=>{openGmSetup();return !!$('gmSetup');},gmGo:o=>gmGo(o),gmState:()=>specMode&&specMode.kind==='gm'?{rating:Math.round(specMode.rating),cd:{...specMode.cd},fx:specMode.fx.length,border:Math.round(specMode.gm.border),zoneR:Math.round(zoneR),count:specAlive().length,WL:+WL.toFixed(2),hl:specMode.hl.length}:null,
+ gmSetupClick:(g,v)=>{const b=document.querySelector(`#gmSetup [data-g="${g}"][data-v="${v}"]`);if(b){b.click();return true;}return false;}});
