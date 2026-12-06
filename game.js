@@ -2456,7 +2456,7 @@ function lifeStartChariot(){LIFE.phase='chariot';
   {t:'Stand still and look back at them',fn:()=>lifeChariot('still')},
   {t:'Share the rail with your district partner',fn:()=>lifeChariot('share')}],
   {skip:()=>lifeChariot('wave')});}
-function lifeChariot(k){LIFE.tips.chariot=k;LIFE.favor=Math.min(100,(LIFE.favor||20)+(k==='share'?7:k==='still'?5:6));lifeSave();lifeStartTraining();}
+function lifeChariot(k){LIFE.tips.chariot=k;LIFE.favor=Math.min(100,(LIFE.favor||20)+(k==='share'?7:k==='still'?5:6));lifeSave();lifeStartTrainingCenter();}
 function lifeStartTraining(){LIFE.phase='training';LIFE._mini=[];LIFE._miniI=0;
  openLifeStory('Private session',`<div class="who">${LIFE_GAME.n}, Head Gamemaker</div>
   <p>A bare gallery. A few figures in dark clothes sit behind a rail, not leaning. ${LIFE_GAME.n} has a pencil he does not use.</p>
@@ -2476,7 +2476,7 @@ function lifeMiniStart(){if(lifeMiniRun)return;lifeMiniRun=true;const mark=$('li
  const tick=now=>{if(!lifeMiniRun)return;const p=((now-t0)/1300)%2;const x=p<1?p*100:(2-p)*100;mark.style.left=x+'%';lifeMiniRaf=requestAnimationFrame(tick);};
  lifeMiniRaf=requestAnimationFrame(tick);}
 function lifeFinishTraining(tries){lifeMiniRun=false;cancelAnimationFrame(lifeMiniRaf);hideLifeSkip();
- const sk=(LIFE.skills.combat||0)+(LIFE.skills.work||0)+(LIFE.stats.str||1)+(LIFE.tips.trainBoost||0);
+ const sk=(LIFE.skills.combat||0)+(LIFE.skills.work||0)+(LIFE.stats.str||1)+(LIFE.tips.trainBoost||0)+(typeof trainSum==='function'?trainSum()*1.4:0);
  let raw;if(!tries){raw=Math.max(3,Math.min(10,4+Math.round(sk/3)));}else{const avg=tries.reduce((a,b)=>a+b,0)/3;raw=Math.max(1,Math.min(12,Math.round(3+avg*2+sk*.35)));}
  LIFE.trainScore=raw;LIFE.favor=Math.min(100,(LIFE.favor||20)+raw*2);lifeSave();
  openLifeStory('The mark',`<div class="who">${LIFE_GAME.n}</div><p>He writes a single number and turns the slate.</p><p style="font-size:28px;text-align:center;color:#f5b942;margin:12px 0">${raw}</p><p>${raw>=10?'A small stir behind the rail. Someone puts a cup down too carefully.':raw>=6?'He nods once, as if a column has added up.':'He looks already late for something else.'}</p>`,[
@@ -2501,12 +2501,12 @@ function lifeFinishInterview(){hideLifeSkip();LIFE.phase='arena';lifeSave();
   {t:'Enter the arena',fn:()=>startLifeArena()}],{skip:()=>startLifeArena()});}
 function startLifeArena(){hideLifeSkip();hideLifeUI();lifeTeardownWorld();lifeMode=false;lifeArena=true;LIFE.phase='arena';lifeSave();
  const st=lifeStats();const D=Dof();let weapon='fists';if(D.tag==='lumber')weapon='axe';else if(D.tag==='fish')weapon='trident';else if(D.tag==='luxury')weapon='sword';else if(D.tag==='arms')weapon='mace';
- startGame({life:{name:LIFE.name,d:LIFE.d,hp:st.hp,spd:st.spd,str:st.str,stl:st.stl,look:lifeLook(),weapon,favor:LIFE.favor,trainScore:LIFE.trainScore,tag:D.tag,tips:LIFE.tips||{}}});}
+ startGame({life:{name:LIFE.name,d:LIFE.d,hp:st.hp,spd:st.spd,str:st.str,stl:st.stl,look:lifeLook(),weapon,favor:LIFE.favor,trainScore:LIFE.trainScore,tag:D.tag,tips:LIFE.tips||{},trainRes:LIFE.trainRes||{}}});}
 function applyLifeStart(P,L){if(!P||!L)return;P.favor=Math.max(0,Math.min(100,L.favor||20));P.lifeTag=L.tag;P.craftDisc=L.tag==='tech'?0.25:0;
  if(L.tag==='power')P.climbStam=100;if(L.tag==='fish')P.rod=1;if(L.tag==='luxury'){P.armor=Math.max(P.armor||0,.15);P.meds=(P.meds||0)+1;P.food=(P.food||0)+1;}
  if(L.tag==='mine'){P.scrap=Math.min(8,(P.scrap||0)+2);P.charcoal=(P.charcoal||0)+1;}if(L.tag==='textiles')P.cloth=Math.min(CLOTH_MAX,(P.cloth||0)+2);
  if(L.tag==='agri'||L.tag==='grain')P.hunger=100;if(L.tag==='lumber')P.wood=Math.min(woodMax(P),(P.wood||0)+4);
- if(L.weapon&&WEAPONS[L.weapon]){P.weapon=L.weapon;P.ammo=(WEAPONS[L.weapon].ammoN)||0;if(P.isPlayer)setWeaponModel();}}
+ if(L.weapon&&WEAPONS[L.weapon]){P.weapon=L.weapon;P.ammo=(WEAPONS[L.weapon].ammoN)||0;if(P.isPlayer)setWeaponModel();}if(typeof trainArenaApply==='function')trainArenaApply(P,L);}
 function lifeFinishGames(win,by){running=false;if(document.pointerLockElement)document.exitPointerLock();hideGameUI();lifeArena=false;lifeMode=false;
  const mins=Math.floor(time/60),secs=Math.floor(time%60);const place=win?1:(alive().filter(e=>e!==player).length+1);
  LIFE.daysLived=LIFE.day;LIFE.placement=place;LIFE.kills=player?player.kills:0;LIFE.arenaTime=`${mins}m ${secs}s`;
@@ -2537,6 +2537,7 @@ function lifeResume(){const p=LIFE.phase||'life';
  if(p==='style')return lifeStartStyle();
  if(p==='chariot')return lifeStartChariot();
  if(p==='training')return lifeStartTraining();
+ if(p==='trainingCenter')return lifeStartTrainingCenter();
  if(p==='interview')return lifeStartInterview();
  if(p==='arena')return openLifeStory('The arena is waiting',`<p>You were about to step in. The field is still there.</p>`,[{t:'Enter the arena',fn:startLifeArena},{t:'Back',alt:1,fn:openLifeMenu}]);
  if(p==='reaped')return lifeStartReaping();
@@ -2941,7 +2942,7 @@ function lifeInteract(){if(!(lifeMode&&!lifeArena)&&lifeScene!=='train')return f
  if(n&&(!s||Math.hypot(n.x-player.x,n.z-player.z)<Math.hypot(s.x-player.x,s.z-player.z))){lifeOpenTalk(n);return true;}
  if(s){lifeOpenSpot(s);return true;}if(player&&player.z<-62){lifeOpenSpot({id:'woods',title:'The woods past the fence',label:'hunt or gather'});return true;}return false;}
 function lifeOpenTalk(npc){lifeTalkTarget=npc;if(npc.townId)return lifeTownTalk(npc);if(npc.rival&&typeof rivalTalk==='function')return rivalTalk(npc);if(npc.mentee&&typeof menteeTalk==='function')return menteeTalk(npc);
- if(npc.lifeId)return lifeFamilyTalk(npc);return lifeOpenTalk0(npc);}
+ if(npc.lifeId)return lifeFamilyTalk(npc);if(typeof tourTrainTalk==='function'&&tourTrainTalk(npc))return;return lifeOpenTalk0(npc);}
 function lifeFamilyTalk(npc){const f=LIFE.family.find(x=>x.id===npc.lifeId);if(!f)return;
  const mood=f.hunger<30?'is hungry and trying not to show it':f.hp<50?'looks pale and tired':'is in good spirits';
  openTalkBox(npc.name,`<p><b>${f.name}</b> (${f.rel}) ${mood}.</p><p>${pick(['"Did you see the bread prices?"','"Tell me something good that happened today."','"Don’t go past the fence alone."','"The neighbors were asking about you."'])}</p>`,[
@@ -3016,6 +3017,118 @@ function startLifeHub(opts={}){if(!LIFE)return;audio();specCleanup();lifeTeardow
  lifePaintHud();setCam();renderer.domElement.style.display='block';running=true;updateCount();
  announce(opts.welcome||(LIFE.day===1?`First morning in District ${LIFE.d}. Your family is at home.`:`District ${LIFE.d} · Day ${LIFE.day}`));
  lifeSave();}
+// ---- playable Training Center ----
+const STATIONS=[
+ {id:'archery',n:'Archery',ic:'🏹',x:-20,z:-10,type:'hit',weapon:'bow',ammo:12,dur:22,tg:[[-28,-15],[-30,-10],[-28,-5]],start:[-19,-10],face:-Math.PI/2,th:[1,3,5],desc:'Loose arrows at the straw targets before the horn. Each hit counts.',bonus:'Start the arena with a bow and arrows'},
+ {id:'throw',n:'Knife throwing',ic:'🔪',x:0,z:-10,type:'hit',weapon:'throwknife',ammo:10,dur:20,tg:[[-3,-18],[0,-18.5],[3,-18]],start:[0,-11],face:Math.PI,th:[1,3,5],desc:'Throw knives at the targets. T or the THROW button throws; attack also works.',bonus:'Start with throwing knives'},
+ {id:'melee',n:'Melee drills',ic:'⚔️',x:20,z:-10,type:'hit',weapon:'sword',ammo:0,dur:16,tg:[[18.6,-12.2],[21.4,-12.2]],start:[20,-10.3],face:Math.PI,th:[60,140,240],dmg:1,desc:'Hit the drill dummies as hard and as often as you can.',bonus:'Melee hits land harder'},
+ {id:'climb',n:'Climbing wall',ic:'🧗',x:-20,z:6,type:'timing',band:[60,76],speed:1100,desc:'Grab each hold when the marker is in the bright band. Three holds.',bonus:'Climb longer before tiring'},
+ {id:'fire',n:'Fire-making',ic:'🔥',x:0,z:6,type:'timing',band:[44,58],speed:900,desc:'Strike the flint when the spark meter peaks. Three strikes.',bonus:'Start with wood and charcoal'},
+ {id:'snare',n:'Snares & knots',ic:'🪢',x:20,z:6,type:'timing',band:[30,44],speed:1250,desc:'Pull each knot tight at the right moment. Three knots.',bonus:'Start with rope'},
+ {id:'plants',n:'Plant identification',ic:'🌿',x:-20,z:20,type:'quiz',desc:'The trainer lays out leaves, roots, and berries. Pick the safe one.',bonus:'Start with medicine; foraging is safer'},
+ {id:'camo',n:'Camouflage',ic:'🎨',x:0,z:20,type:'timing',band:[48,60],speed:1500,desc:'Mud, moss, and stillness. Freeze when the marker is in the band.',bonus:'Harder to spot in the arena'},
+ {id:'weights',n:'Strength & weights',ic:'🏋️',x:20,z:20,type:'mash',dur:5,th:[12,22,32],desc:'Lift! Tap LIFT (or Space) as fast as you can for five seconds.',bonus:'More health at the start'}];
+const TRAIN_DAYS=3,TRAIN_PER_DAY=3;
+function stars(n){return '★'.repeat(n)+'☆'.repeat(3-n);}
+function trainStationNear(e,d=3.6){let b=null,bd=d;for(const s of STATIONS){const q=Math.hypot(e.x-s.x,e.z-s.z);if(q<bd){bd=q;b=s;}}return b;}
+function lifeResetGamesPrep(){if(!LIFE)return;LIFE.trainRes={};LIFE.trainDay=1;LIFE.trainLeft=TRAIN_PER_DAY;LIFE.preAllies=[];LIFE.rivals=null;LIFE.trainScore=0;}
+function trainRivals(){if(LIFE.rivals&&LIFE.rivals.length)return LIFE.rivals;const R=[];const used=new Set([LIFE.name,LIFE.partner&&LIFE.partner.name]);
+ for(let d=1;d<=12;d++){if(d===LIFE.d)continue;for(let k=0;k<2;k++){let nm;do{nm=pick(FIRST)+' '+pick(SURNAMES);}while(used.has(nm));used.add(nm);R.push({name:nm,d,career:d<=2||d===4,best:pick(STATIONS).id,look:aiLook([])});}}
+ LIFE.rivals=R;return R;}
+function lifeStartTrainingCenter(){if(!LIFE)return;audio();specCleanup();closeLifeTalk();hideLifeSkip();lifeTeardownWorld();
+ LIFE.phase='trainingCenter';if(!LIFE.trainRes)lifeResetGamesPrep();if(!LIFE.trainDay){LIFE.trainDay=1;LIFE.trainLeft=TRAIN_PER_DAY;}lifeSave();
+ lifeMode=true;lifeArena=false;lifeScene='training';gameMode='life';practice=false;homeActive=false;paused=false;
+ FLAT=60;FLATY=.3;rebuildArena('urban',(LIFE.seed^0x7a11)|0);syncArenaSky();purgeCornucopias();if(zoneMesh)zoneMesh.visible=false;clearWorld();clearProjs();items.forEach(i=>scene.remove(i.m));items=[];
+ STORM_START=1e9;survK=0;hazActive=false;nextGiftT=1e9;time=40;zoneR=R;stopAnthem();
+ const g=new THREE.Group();g.name='trainingCenter';lifeHubG=g;const Y=FLATY;
+ const floor=new THREE.Mesh(new THREE.BoxGeometry(66,.2,50),new THREE.MeshStandardMaterial({color:0x5a5e66,roughness:.8}));floor.position.set(0,Y-.05,4);floor.receiveShadow=true;g.add(floor);
+ const wallM=new THREE.MeshStandardMaterial({color:0x2e3440,roughness:.6,metalness:.2}),trim=new THREE.MeshStandardMaterial({color:0xc9a227,roughness:.4,metalness:.6});
+ for(const [x,z,w,d] of[[0,-21,66,1],[0,29,66,1],[-33,4,1,50],[33,4,1,50]]){addBox(g,x,Y+4,z,w,8,d,wallM);obstacles.push(...wallObs(x,z,w,d));}
+ addBox(g,0,Y+5.2,-19.6,30,.3,2.4,trim);addBox(g,0,Y+4.4,-20.2,30,1.4,1.2,new THREE.MeshStandardMaterial({color:0x1a1d24}));
+ for(let i=0;i<6;i++){const gm=makeFigure({model:pick(['Casual_Male','Kimono_Male','Witch','Casual3_Female']),scale:.95,skin:pick(SKINS),hair:pick(HAIRS),cloth:0x4a2a6a,acc:'none'});gm.position.set(-12+i*4.8,Y+5.35,-20.3);gm.rotation.y=0;g.add(gm);}
+ placeSign(g,0,-19.4,Y+7,'Gamemakers’ gallery');
+ const mats={};for(const s of STATIONS){placeSign(g,s.x,s.z-3.6,Y+3.8,s.ic+' '+s.n);const pad=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.4,.06,24),new THREE.MeshStandardMaterial({color:0x3a4a5a,roughness:.9,transparent:true,opacity:.85}));pad.position.set(s.x,Y+.06,s.z);g.add(pad);
+  if(s.id==='climb'){addBox(g,s.x-4,Y+3,s.z,1,6,6,new THREE.MeshStandardMaterial({color:0x6a5040}));for(let k=0;k<10;k++)addBox(g,s.x-3.4,Y+.6+k*.55,s.z-2+(k%3)*1.6,.2,.2,.3,trim);}
+  if(s.id==='fire'){for(let k=0;k<5;k++)addBox(g,s.x+rnd(-1,1),Y+.15,s.z+rnd(-1,1),.8,.12,.12,new THREE.MeshStandardMaterial({color:0x6b4a2b}));}
+  if(s.id==='weights'){addBox(g,s.x,Y+.9,s.z-1.6,2.4,.1,.1,new THREE.MeshStandardMaterial({color:0x888888,metalness:.8}));for(const k of[-1.2,1.2])addBox(g,s.x+k,Y+.9,s.z-1.6,.12,.6,.6,new THREE.MeshStandardMaterial({color:0x222222}));}
+  if(s.id==='plants'){for(let k=0;k<6;k++){const m=new THREE.Mesh(new THREE.SphereGeometry(.25,6,5),new THREE.MeshStandardMaterial({color:pick([0x2d5a30,0x6a2a5a,0x3a6a34,0x8a2a2a,0xc8c040])}));m.position.set(s.x-1.5+k*.6,Y+.95,s.z-1.4);g.add(m);}addBox(g,s.x,Y+.4,s.z-1.4,4,.8,1,new THREE.MeshStandardMaterial({color:0x6b4a2b}));}
+  if(s.id==='camo'){for(let k=0;k<4;k++){const m=new THREE.Mesh(new THREE.SphereGeometry(.9,7,6),new THREE.MeshStandardMaterial({color:pick([0x3a5a30,0x4a3a28,0x2a4a2a])}));m.position.set(s.x-2.5+k*1.7,Y+.5,s.z-2.4);g.add(m);}}
+  if(s.id==='snare'){addBox(g,s.x,Y+1,s.z-1.6,.12,2,.12,new THREE.MeshStandardMaterial({color:0x6b4a2b}));addBox(g,s.x,Y+1.9,s.z-1.2,.05,.05,.9,new THREE.MeshStandardMaterial({color:0xd8c890}));}}
+ scene.add(g);worldExtras.push(g);buildGrid();
+ for(const s of STATIONS)if(s.tg){s._d=s.tg.map(([x,z])=>{const d=spawnDummy(x,z);d.station=s.id;return d;});}
+ const st=lifeStats();player=makeEnt({name:LIFE.name,d:LIFE.d,hp:st.hp,spd:st.spd,str:st.str,stl:st.stl,look:lifeLook(),weapon:'fists',pers:'player'},true);ents.push(player);player.x=0;player.z=-1;player.y=H(0,-1);player.dir=Math.PI;yaw=player.dir+Math.PI;pitch=0;camMode='third';
+ const RV=trainRivals();const nR=isTouch?8:12;const show=[...RV.filter(r=>r.career).slice(0,4),...RV.filter(r=>!r.career).slice(0,nR-4)];
+ const pr=LIFE.partner;if(pr)show.unshift({name:pr.name,d:LIFE.d,career:pr.career,best:'melee',look:{model:'Casual3_Female',scale:.98,skin:pick(SKINS),hair:pick(HAIRS),cloth:PALETTES[LIFE.d%PALETTES.length].c,acc:'none'},partner:1});
+ show.forEach((r,i)=>{const e=makeEnt({name:r.name,d:r.d,hp:90,spd:.8,str:1,stl:.5,look:r.look,weapon:'fists',pers:'hider'},false);e.isLifeNpc=true;e.rival=r;const s=STATIONS[i%STATIONS.length];e.homeX=s.x+rnd(-2.5,2.5);e.homeZ=s.z+rnd(1.5,3);e.x=e.homeX;e.z=e.homeZ;e.y=H(e.x,e.z);e.dir=rnd(0,6.28);e._wt=rnd(6,14);ents.push(e);});
+ hideLifeUI();showGameUI();['campBtn','aidBtn','allyBtn'].forEach(id=>{if($(id))$(id).classList.add('hidden');});sponsorHud();updateCount();
+ trainPaintHud();setCam();renderer.domElement.style.display='block';running=true;showLifeSkip(()=>trainSkipAll());
+ announce(LIFE.trainDay===1?'The Training Center. Nine stations, three days, and everyone watching everyone.':`Training day ${LIFE.trainDay} of ${TRAIN_DAYS}.`);lifeSave();}
+function wallObs(x,z,w,d){const o=[];const n=Math.max(1,Math.round(Math.max(w,d)/2));for(let i=0;i<n;i++){const t=(i+.5)/n-.5;o.push({x:x+(w>d?t*w:0),z:z+(d>w?t*d:0),r:1.1,b:1,h:8});}return o;}
+function trainSum(){const r=LIFE.trainRes||{};let s=0;for(const k in r)s+=r[k];return s/3;}
+function trainPaintHud(){const el=$('lifeHud');if(!el||!LIFE)return;const r=LIFE.trainRes||{};const tot=Object.values(r).reduce((a,b)=>a+b,0);
+ el.textContent=`Training Center · Day ${LIFE.trainDay}/${TRAIN_DAYS} · ${LIFE.trainLeft} station${LIFE.trainLeft===1?'':'s'} left today · ★ ${tot}/27${(LIFE.preAllies||[]).length?' · 🤝 '+LIFE.preAllies.length:''}`;el.classList.remove('hidden');}
+function trainHint(){if(trainRun){const t=trainRun;return t.st.type==='hit'?`${t.st.ic} ${Math.ceil(t.t)}s · hits ${t.hits}${t.st.dmg?' · '+Math.round(t.score)+' dmg':''}${t.st.ammo?' · '+(player.ammo||0)+' left':''}`:'';}
+ const n=lifeTalkNear(),s=trainStationNear(player);
+ if(n&&(!s||Math.hypot(n.x-player.x,n.z-player.z)<1.8)){setUseLabel('TALK');return (isTouch?'Tap TALK — ':'Press E — talk to ')+n.name+` (D${n.d})`;}
+ if(s){setUseLabel('USE');const b=(LIFE.trainRes||{})[s.id];return (isTouch?'Tap USE — ':'Press E — ')+s.ic+' '+s.n+(b!=null?' '+stars(b):'');}
+ setUseLabel('');return isTouch?'Walk to a station, or talk to the other tributes':'Walk to a station (E), or talk to the other tributes';}
+function trainInteract(){if(trainRun)return true;const n=lifeTalkNear(),s=trainStationNear(player);if(n&&(!s||Math.hypot(n.x-player.x,n.z-player.z)<1.8)){lifeOpenTalk(n);return true;}if(s){trainOpenStation(s);return true;}announce('Walk up to a station to train.');return true;}
+function trainOpenStation(s){const b=(LIFE.trainRes||{})[s.id];if(LIFE.trainLeft<=0){openTalkBox(s.ic+' '+s.n,'<p>That’s all for today. The trainers are packing up.</p>',[{t:'End the day',fn:()=>{closeLifeTalk();trainNextDay();}}]);return;}
+ openTalkBox(s.ic+' '+s.n,`<p>${s.desc}</p><p>Best so far: <b>${b!=null?stars(b):'—'}</b></p><p class="small">Arena bonus at ★★: ${s.bonus}</p>`,[{t:'▶ Start',fn:()=>{closeLifeTalk();trainBegin(s);}},{t:'Not now',alt:1,fn:closeLifeTalk}]);}
+let trainMiniRaf=0;
+function trainBegin(s){if(trainRun)return;trainRun={st:s,t:s.dur||10,hits:0,score:0,tries:[],presses:0};
+ if(s.type==='hit'){player.x=s.start[0];player.z=s.start[1];player.y=H(player.x,player.z);player.dir=s.face;yaw=s.face+Math.PI;pitch=s.weapon==='bow'?.04:0;trainRun.prevW=player.weapon;player.weapon=s.weapon;player.ammo=s.ammo||(WEAPONS[s.weapon].ammoN||0);setWeaponModel();giveWeaponMesh(player.fig,s.weapon);announce(`${s.ic} Go! ${s.dur} seconds.`);return;}
+ if(s.type==='quiz'){trainQuiz(0);return;}
+ if(s.type==='mash'){trainRun.t=s.dur;trainRun.started=false;openTalkBox(s.ic+' '+s.n,`<p>${s.desc}</p><div id="lifeMini"><div class="score" id="trScore" style="font-size:22px">Ready…</div></div>`,[{t:'💪 LIFT',fn:()=>trainPress()}]);
+  const kd=e=>{if(!trainRun||trainRun.st!==s){removeEventListener('keydown',kd);return;}if(e.code==='Space'){e.preventDefault();trainPress();}};addEventListener('keydown',kd);return;}
+ trainTimingTry();}
+function trainTimingTry(){const R=trainRun,s=R.st;const band=s.band;const n=R.tries.length+1;
+ openTalkBox(s.ic+' '+s.n,`<p>${s.desc}</p><div id="lifeMini"><div class="track" id="trTrack"><div class="ok" style="left:${band[0]}%;width:${band[1]-band[0]}%"></div><div class="mark" id="trMark" style="left:0%"></div></div><div class="score" id="trScore">Try ${n} of 3 — tap the bar or press Space</div></div>`,[{t:'⏱ NOW',fn:()=>trainTimingHit()}]);
+ const tr=$('trTrack');if(tr)tr.onclick=ev=>{ev.stopPropagation();trainTimingHit();};
+ R.t0=performance.now();R.armed=true;cancelAnimationFrame(trainMiniRaf);const tick=now=>{if(!trainRun||!trainRun.armed)return;const p=((now-R.t0)/s.speed)%2;const x=p<1?p*100:(2-p)*100;R.x=x;const m=$('trMark');if(m)m.style.left=x+'%';trainMiniRaf=requestAnimationFrame(tick);};trainMiniRaf=requestAnimationFrame(tick);
+ if(!R.kd){R.kd=e=>{if(!trainRun||trainRun.st.type!=='timing')return;if(e.code==='Space'||e.code==='Enter'){e.preventDefault();trainTimingHit();}};addEventListener('keydown',R.kd);}}
+function trainTimingHit(x){const R=trainRun;if(!R||!R.armed)return;R.armed=false;cancelAnimationFrame(trainMiniRaf);const s=R.st;if(x==null)x=R.x||0;const [a,b]=s.band;const mid=(a+b)/2;const pts=x>=a&&x<=b?3:Math.abs(x-mid)<(b-a)/2+10?2:Math.abs(x-mid)<(b-a)/2+22?1:0;R.tries.push(pts);
+ const sc=$('trScore');if(sc)sc.textContent=pts===3?'Perfect!':pts===2?'Good.':pts===1?'Shaky.':'Missed.';
+ if(R.tries.length>=3)setTimeout(()=>trainEnd(Math.round(R.tries.reduce((p,q)=>p+q,0)/3)),450);else setTimeout(()=>{if(trainRun===R)trainTimingTry();},500);}
+function trainPress(){const R=trainRun;if(!R||R.st.type!=='mash')return;if(!R.started){R.started=true;R.t=R.st.dur;}R.presses++;const sc=$('trScore');if(sc)sc.textContent=`${R.presses} lifts · ${Math.max(0,R.t).toFixed(1)}s`;}
+function trainQuiz(i){const R=trainRun;const qs=R.qs||(R.qs=PLANTS.slice().sort(()=>Math.random()-.5).slice(0,3));const q=qs[i];if(!q){trainEnd(R.tries.reduce((a,b)=>a+b,0));return;}
+ let opts=q.o.slice().sort(()=>Math.random()-.5);const hint=(LIFE.plantLesson||0)>0||(LIFE.skills.forage||0)>=3;
+ openTalkBox('🌿 Plant identification',`<p>Question ${i+1} of 3: <b>${q.q}</b></p>${hint?'<p class="small">Your lessons back home help — one wrong answer is crossed out.</p>':''}`,opts.filter((o,k)=>!(hint&&!o[1]&&opts.findIndex(z=>!z[1])===k)).map(o=>({t:o[0],fn:()=>{R.tries.push(o[1]);announce(o[1]?'Correct.':'The trainer shakes her head.');trainQuiz(i+1);}})));}
+function trainOnHit(d,dmg){const R=trainRun;if(!R||R.st.type!=='hit'||!d.station||d.station!==R.st.id)return;R.hits++;R.score+=dmg;}
+function trainStep(dt){const R=trainRun;
+ for(const e of ents){if(!e.rival)continue;e._wt-=dt;if(e._wt<=0){e._wt=rnd(8,16);const s=pick(STATIONS);e.homeX=s.x+rnd(-2.5,2.5);e.homeZ=s.z+rnd(1.5,3);}}
+ if(!R)return;
+ if(R.st.type==='hit'){R.t-=dt;const out=R.st.ammo&&(player.ammo||0)<=0&&!projs.some(p=>p.owner===player);if(R.t<=0||out){const th=R.st.th,v=R.st.dmg?R.score:R.hits;trainEnd(v>=th[2]?3:v>=th[1]?2:v>=th[0]?1:0);}}
+ if(R.st.type==='mash'&&R.started){R.t-=dt;const sc=$('trScore');if(sc)sc.textContent=`${R.presses} lifts · ${Math.max(0,R.t).toFixed(1)}s`;if(R.t<=0){const th=R.st.th;trainEnd(R.presses>=th[2]?3:R.presses>=th[1]?2:R.presses>=th[0]?1:0);}}}
+function trainEnd(st){const R=trainRun;if(!R)return;trainRun=null;cancelAnimationFrame(trainMiniRaf);if(R.kd)removeEventListener('keydown',R.kd);const s=R.st;st=Math.max(0,Math.min(3,st|0));
+ if(s.type==='hit'){player.weapon=R.prevW||'fists';player.ammo=0;setWeaponModel();giveWeaponMesh(player.fig,player.weapon);}
+ LIFE.trainRes=LIFE.trainRes||{};const prev=LIFE.trainRes[s.id];LIFE.trainRes[s.id]=Math.max(prev??0,st);LIFE.trainLeft=Math.max(0,LIFE.trainLeft-1);
+ if(st>=2)LIFE.favor=Math.min(100,(LIFE.favor||20)+st);lifeSave();trainPaintHud();
+ const watchers=st>=3?'A Gamemaker in the gallery leans forward.':st>=2?'A few tributes stop to watch.':st>=1?'Nobody looks up.':'Someone at the next station snickers.';
+ openTalkBox(s.ic+' '+s.n,`<p style="font-size:24px;text-align:center;color:#f5b942">${stars(st)}</p><p>${watchers}</p>${prev!=null&&prev>st?`<p class="small">Your best stays ${stars(prev)}.</p>`:''}`,[{t:LIFE.trainLeft>0?'Continue':'End the day',fn:()=>{closeLifeTalk();trainAfterTurn();}}]);}
+function trainAfterTurn(){if(LIFE.trainLeft<=0)trainNextDay();}
+function trainNextDay(){if(LIFE.trainDay>=TRAIN_DAYS){trainFinishCenter();return;}LIFE.trainDay++;LIFE.trainLeft=TRAIN_PER_DAY;lifeSave();
+ openLifeStory('Night in the tower',`<p>Dinner on plates too large for the food. ${Ment().n} reads your scores off a napkin and says nothing for a while, then: "${pick(['Better. Not good. Better.','Pick one thing tomorrow and do it twice.','You were watched today. Act like you know it.'])}"</p><p>Training day ${LIFE.trainDay} of ${TRAIN_DAYS} tomorrow.</p>`,[{t:'Back to the Training Center',fn:()=>lifeStartTrainingCenter()}],{skip:()=>lifeStartTrainingCenter()});}
+function trainSkipAll(){if(trainRun)trainEnd(1);closeLifeTalk();const r=LIFE.trainRes=LIFE.trainRes||{};const left=STATIONS.filter(s=>r[s.id]==null);let n=Math.max(0,Math.min(left.length,5-Object.keys(r).length));for(const s of left.sort(()=>Math.random()-.5).slice(0,n))r[s.id]=1+(Math.random()<.4?1:0);trainFinishCenter();}
+function trainFinishCenter(){hideLifeSkip();closeLifeTalk();running=false;LIFE.trainDay=TRAIN_DAYS;LIFE.trainLeft=0;lifeSave();const r=LIFE.trainRes||{};
+ const list=STATIONS.filter(s=>r[s.id]!=null).map(s=>`${s.ic} ${s.n} ${stars(r[s.id])}`).join('<br>')||'You barely trained.';
+ openLifeStory('Training is over',`<p>Three days of straw targets and sore hands.</p><p>${list}</p>${(LIFE.preAllies||[]).length?`<p>🤝 You leave with ${LIFE.preAllies.map(a=>a.name+' (D'+a.d+')').join(' and ')} on your side — for now.</p>`:''}<p>Tomorrow: a private session with the Gamemakers.</p>`,[{t:'Go to the private session',fn:()=>{lifeTeardownWorld();lifeStartTraining();}}],{skip:()=>{lifeTeardownWorld();lifeStartTraining();}});}
+function rivalTalk(e){const r=e.rival;const best=STATIONS.find(s=>s.id===r.best);const mine=Math.max(0,...Object.values(LIFE.trainRes||{}));const already=(LIFE.preAllies||[]).some(a=>a.name===r.name);
+ const line=r.partner?pick(['"Whatever happens in there… I’m glad it’s you from home."','"I keep counting exits. There aren’t any."']):r.career?pick(['"Enjoy the straw targets. They don’t hit back."','"Watch closely. You’ll see me again, briefly."']):pick(['"I’ve never held a real knife before this week."','"The food here is the best I’ve ever eaten. Isn’t that awful?"','"Stay away from the ones from 1 and 2. They’ve done this before."']);
+ const acts=[];if(!already)acts.push({t:'🤝 Propose an alliance',fn:()=>{const p=r.partner?.85:Math.min(.85,.22+mine*.12+relBonus(r)-(r.career&&!(LIFE.d<=2||LIFE.d===4)?.2:0));LIFE.preAllies=LIFE.preAllies||[];
+  if(LIFE.preAllies.length>=2){openTalkBox(r.name,'<p>"You’ve already got friends. Too many cooks."</p>',[{t:'Fair',fn:closeLifeTalk}]);return;}
+  if(Math.random()<p||LIFE._forceAlly){LIFE.preAllies.push({name:r.name,d:r.d});lifeSave();trainPaintHud();openTalkBox(r.name,`<p>${r.name} studies you, then nods. "Find me at the start. Not in the middle — at the edge."</p>`,[{t:'Deal',fn:closeLifeTalk}]);}
+  else openTalkBox(r.name,`<p>${r.career?'A laugh. "Train harder."':'"I… I don’t think so. Sorry."'}</p>`,[{t:'Step back',fn:closeLifeTalk}]);}});
+ acts.push({t:'Step back',alt:1,fn:closeLifeTalk});
+ openTalkBox(r.name+` · District ${r.d}`,`<div class="who">${r.partner?'Your district partner':r.career?'Career tribute':'Tribute'} · best at ${best.ic} ${best.n}</div><p>${line}</p>${already?'<p>🤝 Allied</p>':''}`,acts);}
+function relBonus(r){return 0;}
+function trainArenaApply(P,L){const r=L.trainRes||{};if(!P)return;const two=k=>(r[k]||0)>=2;
+ if(two('archery')&&(P.weapon==='fists'||P.weapon==='knife')){P.weapon='bow';P.ammo=(WEAPONS.bow.ammoN||8)+4;if(P.isPlayer)setWeaponModel();}
+ else if(two('throw')&&P.weapon==='fists'){P.weapon='throwknife';P.ammo=WEAPONS.throwknife.ammoN||5;if(P.isPlayer)setWeaponModel();}
+ if(r.melee)P.str*=1+r.melee*.05;if(r.weights){P.maxhp+=r.weights*6;P.hp=P.maxhp;}if(r.camo)P.stl=Math.min(1,(P.stl||.5)+r.camo*.06);
+ if(two('fire')){P.wood=Math.min(woodMax(P),(P.wood||0)+3);P.charcoal=(P.charcoal||0)+1;}if(two('snare'))P.rope=(P.rope||0)+1;if(two('plants'))P.meds=(P.meds||0)+1;if(r.climb)P.climbStam=100+r.climb*15;}
+function trainAfterSpawn(opts){const L=opts.life;if(!L||!LIFE)return;const R=LIFE.rivals||[];const byD={};for(const r of R)(byD[r.d]=byD[r.d]||[]).push(r);
+ for(const e of ents){if(e.isPlayer||e.isDummy)continue;if(e.d===LIFE.d&&LIFE.partner){e.name=LIFE.partner.name;refreshTag(e);continue;}const q=byD[e.d]&&byD[e.d].shift();if(q){e.name=q.name;refreshTag(e);if((LIFE.preAllies||[]).some(a=>a.name===q.name)){joinTeam(e,player);}}}}
 Object.assign(window.__game,{
  townNpcsList:()=>ents.filter(e=>e.townId).map(e=>({id:e.townId,name:e.name,role:e.townRole,x:+e.x.toFixed(1),z:+e.z.toFixed(1),vis:e.fig.visible})),
  townTalk:id=>{const e=ents.find(x=>x.townId===id);if(!e)return null;player.x=e.x+1.2;player.z=e.z;lifeOpenTalk(e);return {name:e.name,buttons:[...document.querySelectorAll('#lifeTalk .acts button')].map(b=>b.textContent)};},
