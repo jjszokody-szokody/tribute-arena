@@ -1212,7 +1212,7 @@ function hazTick(dt){if(practice||simMode)return;hazT-=dt;
  if(arenaId==='desert'){if(hazT<=0){if(!hazActive&&time>50&&Math.random()<.35){hazActive=true;hazT=rnd(12,22)*hazIntensity;annAll('🌪 Sandstorm! Find shelter!');}else if(hazActive){hazActive=false;hazT=rnd(40,80);annAll('The sandstorm fades…');}else hazT=rnd(20,45);}}
  else if(arenaId==='tundra'){if(hazT<=0){if(!hazActive&&isNight()&&Math.random()<.4){hazActive=true;hazT=rnd(15,28);annAll('❄ Blizzard rolling in!');}else if(hazActive){hazActive=false;hazT=rnd(35,70);annAll('The blizzard eases.');}else hazT=rnd(25,50);}}
  else hazActive=false;}
-function stormR(t){if(practice||(lifeMode&&!lifeArena))return R;const st=STORM_START+stormJitter;return THREE.MathUtils.clamp(R-(t-st)*STORM_SPEED,STORM_MIN,R);}
+function stormR0(t){if(practice||(lifeMode&&!lifeArena))return R;const st=STORM_START+stormJitter;return THREE.MathUtils.clamp(R-(t-st)*STORM_SPEED,STORM_MIN,R);}
 function stepWorld(dt){time+=dt;if(lifeMode&&!lifeArena){time=40;if(lifeScene==='train')stepTrain(dt);if(lifeScene==='training')trainStep(dt);}if(specMode)specStep(dt);nightCycle();favorTick(dt);giftTick(dt);allyTick(dt);hazTick(dt);zoneR=stormR(time);if(Math.abs(time-(STORM_START+stormJitter))<dt*.6)announce('The firestorm is closing in!');for(const e of ents)updateEnt(e,dt);stepProjs(dt);animalsStep(dt);campsStep(dt);placeablesStep(dt);placeModeTick(dt);}
 
 // ---------- minimap + fullscreen map ----------
@@ -1392,7 +1392,7 @@ function updateAllyUI(force){if(simMode)return;const me=viewer();if(!me)return;
  const cand=NET.role==='client'?(NET.cand>=0?ents[NET.cand]:null):allyCandidate();if(cand)tutEvent('allyNear');allyCand=cand;
  const team=teamAllies(me);
  const ab=$('allyBtn');if(ab)ab.classList.toggle('hidden',!(running&&cand&&!lifeMode&&!lifeArena&&!specMode&&(team.length<MAX_ALLIES||cand.isHuman)));
- if(cand&&running&&!isTouch&&$('hint').textContent==='')$('hint').textContent=`Press F to offer ${cand.name} an alliance`;
+ if(cand&&running&&!specMode&&!isTouch&&$('hint').textContent==='')$('hint').textContent=`Press F to offer ${cand.name} an alliance`;
  const order=(NET.role==='client'?NET.order:player.order)||'follow';
  const key=team.map(a=>a.name).join()+order;const panel=$('allies');panel.classList.toggle('hidden',!running||!team.length);
  if(force||key!==allyUIKey){allyUIKey=key;panel.innerHTML=`<div class="ah">Allies</div>`+team.map(a=>`<div class="ar"><div class="ab"><i data-hp="${a.name}"></i></div><span>${a.name} D${a.d}</span><b data-dis="${a.name}">✕</b></div>`).join('')+
@@ -2714,7 +2714,7 @@ function specPaint(force){const S=specMode;if(!S||!specUIBuilt)return;const al=s
  $('sbSpd').textContent=`⏩ ${specSpeed}×`;$('sbFree').classList.toggle('on',S.cam==='free');$('sbList').classList.toggle('on',S.listOpen);
  const pb=$('sbPal');pb.classList.toggle('hidden',!(S.kind==='gm'||S.kind==='mentor'));pb.textContent=S.kind==='mentor'?'🪂 GIFTS':'⚡ EVENTS';pb.classList.toggle('on',S.palOpen);
  $('sbLeave').textContent=S.done?'▶ RESULTS':'⏏ LEAVE';
- const t=S.target;const card=$('sCard');if(t){const act=!t.alive?'Fallen':t.target&&t.target.alive?'Fighting '+t.target.name:t.hiding?'Hiding':t.state==='loot'?'Scavenging':t.state==='flee'?'Running':t.sleeping?'Sleeping':'On the move';
+ const t=S.target;const card=$('sCard');if(t){const act=!t.alive?'Fallen':t.target&&t.target.alive?'Fighting '+(t.target.name||(t.target.kind==='bear'?'a bear':'a beast')):t.hiding?'Hiding':t.state==='loot'?'Scavenging':t.state==='flee'?'Running':t.sleeping?'Sleeping':'On the move';
   card.innerHTML=`<b>${t.homeTrib?'⭐ ':''}${t.name}</b> · D${t.d}${t.mentee?' · your tribute':''}<div class="hpb"><i style="width:${Math.max(0,t.hp/t.maxhp*100)}%"></i></div>${WEAPONS[t.weapon]?WEAPONS[t.weapon].n:''} · ${t.kills||0} KO · ${act}`;card.style.display='';}else card.style.display='none';
  const L=$('sList');L.classList.toggle('hidden',!S.listOpen);if(S.listOpen&&(force||Math.random()<.5)){const all=ents.filter(e=>!e.isPlayer&&!e.isDummy).sort((a,b)=>(b.alive-a.alive)||((b.homeTrib?1:0)-(a.homeTrib?1:0))||(a.d-b.d));
   L.innerHTML=all.map(e=>`<div class="row${e.homeTrib?' home':''}${e.alive?'':' dead'}${e===S.target?' sel':''}" data-i="${ents.indexOf(e)}"><span>${e.homeTrib?'⭐ ':''}${e.name} · D${e.d}</span><span>${e.alive?Math.round(e.hp/e.maxhp*100)+'% · '+(e.kills||0)+' KO':'✝'}</span></div>`).join('');}
@@ -3219,6 +3219,75 @@ function startLifeTrain(mode){mode=mode||(LIFE.phase==='tour'?'tour':LIFE.phase=
   openTalkBox('The train — as mentor',`<p>You take the seat by the window. The one the old victor took, the year you rode this train scared.</p><p>Your tributes, <b>${M.mentees[0].name}</b> and <b>${M.mentees[1].name}</b>, are waiting for you to say something useful. Walk over and talk to each of them.</p>`,[{t:'Get up',fn:closeLifeTalk}]);}}
 function tourTrainTalk(npc){if(npc.lifeTalk==='tourEscort'){openTalkBox(LIFE_ESCORT.n,`<p>"Twelve outfits, eleven speeches, one smile. Well — a few smiles. Please use the cards. The cards are your friends."</p>`,[{t:'Nod',fn:closeLifeTalk}]);return true;}
  if(npc.lifeTalk==='tourMentor'){openTalkBox(Ment().n,`<p>"Every stop is a test you didn’t sign up for. The Capitol is watching how you speak to people it would rather you didn’t understand."</p>`,[{t:'"And if I fail it?"',fn:()=>{openTalkBox(Ment().n,'<p>"Then they will notice. That is the only thing worse than being noticed."</p>',[{t:'Sit back',fn:closeLifeTalk}]);}},{t:'Step back',alt:1,fn:closeLifeTalk}]);return true;}return false;}
+// ---- Gamemaker mode ----
+const GM_EVENTS=[
+ {k:'fire',n:'🔥 Fire wall',cd:35,r:10},{k:'mist',n:'☠ Poison mist',cd:40,r:9},{k:'flood',n:'🌊 Flood',cd:60,r:8},{k:'mutt',n:'🐺 Release mutts',cd:45,r:12},
+ {k:'bear',n:'🐻 Release a bear',cd:50,r:10},{k:'feast',n:'🍖 Feast at the horn',cd:70,r:11},{k:'weather',n:'⛈ Storm & fog',cd:45,r:6},{k:'tod',n:'🌗 Advance the clock',cd:20,r:3},
+ {k:'night',n:'🌙 Night + anthem',cd:60,r:5},{k:'shrink',n:'⭕ Shrink the border',cd:40,r:8},{k:'traps',n:'🪤 Spawn traps',cd:30,r:6},{k:'gift',n:'🪂 Sponsor gift',cd:15,r:4},{k:'quake',n:'🌋 Earthquake',cd:55,r:10}];
+let gmSel={biome:'wilds',size:'medium',seed:null,supply:'normal',count:24};
+const GM_SIZE={small:{n:'Small',b:105},medium:{n:'Medium',b:165},large:{n:'Large',b:999}};
+function stormR(t){let r=stormR0(t);if(specMode&&specMode.gm){r=Math.min(r,specMode.gm.border);}return r;}
+function openGmSetup(){audio();specCleanup();hideGameUI();['select','end','online','home','lifeMenu','lifeDist','lifeCustom','lifeStory'].forEach(s=>{const el=$(s);if(el)el.classList.add('hidden');});homeActive=true;
+ let el=$('gmSetup');if(!el){el=document.createElement('div');el.id='gmSetup';el.className='screen';document.body.appendChild(el);const css=document.createElement('style');css.textContent=`#gmSetup{position:fixed;inset:0;z-index:20;overflow:auto;background:linear-gradient(180deg,#0b0d14f2,#141022f2);color:#fff;padding:max(16px,env(safe-area-inset-top)) 14px 24px;font-family:system-ui,sans-serif;text-align:center}
+#gmSetup h2{color:#f5b942;margin:6px 0 2px}#gmSetup .sub{opacity:.8;font-size:13px;margin-bottom:10px}#gmSetup .grp{max-width:560px;margin:10px auto;text-align:left}#gmSetup .lab{font-weight:700;font-size:13px;margin:8px 2px 6px;color:#f5b942}
+#gmSetup .chips{display:flex;flex-wrap:wrap;gap:6px}#gmSetup .chips button{min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid #fff3;background:#1c2030;color:#fff;font-weight:700;font-size:13px}#gmSetup .chips button.on{background:#f5b942;color:#111}
+#gmSetup input{min-height:42px;border-radius:10px;border:1px solid #fff4;background:#0008;color:#fff;padding:0 10px;font-size:15px;width:150px}#gmSetup .go{margin-top:14px;min-height:52px;padding:12px 26px;border-radius:16px;border:0;background:#f5b942;color:#111;font-weight:900;font-size:17px}#gmSetup .back{background:#333;color:#fff;margin-left:8px}`;document.head.appendChild(css);}
+ el.classList.remove('hidden');renderGmSetup();}
+function renderGmSetup(){const el=$('gmSetup');const S=gmSel;const chip=(grp,v,lab)=>`<button data-g="${grp}" data-v="${v}" class="${String(S[grp])===String(v)?'on':''}">${lab}</button>`;
+ el.innerHTML=`<h2>🎬 GAMEMAKER</h2><div class="sub">Design the arena. Then sit in the control room and make it a show.</div>
+ <div class="grp"><div class="lab">Biome</div><div class="chips">${ARENAS.map(a=>chip('biome',a.id,(a.tag||'')+' '+a.name)).join('')}</div></div>
+ <div class="grp"><div class="lab">Arena size</div><div class="chips">${Object.entries(GM_SIZE).map(([k,v])=>chip('size',k,v.n)).join('')}</div></div>
+ <div class="grp"><div class="lab">Cornucopia supply</div><div class="chips">${[['sparse','Sparse'],['normal','Normal'],['rich','Overflowing']].map(([k,n])=>chip('supply',k,n)).join('')}</div></div>
+ <div class="grp"><div class="lab">Tributes</div><div class="chips">${[8,12,16,24].map(n=>chip('count',n,n)).join('')}</div></div>
+ <div class="grp"><div class="lab">Seed</div><input id="gmSeed" inputmode="numeric" placeholder="random" value="${S.seed??''}"> <span class="chips" style="display:inline-flex"><button data-act="rand">🎲 Random</button></span></div>
+ <button class="go" id="gmGo">▶ START THE BROADCAST</button><button class="go back" id="gmBack">Back</button>`;
+ el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const v=b.dataset.v;gmSel[b.dataset.g]=b.dataset.g==='count'?+v:v;renderGmSetup();});
+ el.querySelector('[data-act="rand"]').onclick=()=>{gmSel.seed=(Math.random()*1e6)|0;renderGmSetup();};
+ $('gmSeed').oninput=e=>{const v=e.target.value.trim();gmSel.seed=v===''?null:(parseInt(v,10)||0);};
+ $('gmGo').onclick=()=>gmGo();$('gmBack').onclick=()=>{el.classList.add('hidden');showHome();};}
+function gmGo(o){Object.assign(gmSel,o||{});const el=$('gmSetup');if(el)el.classList.add('hidden');const S=gmSel;const seed=S.seed!=null?S.seed:(Math.random()*1e6)|0;
+ specStart('gm',{biome:S.biome,seed,gm:{size:S.size,border:GM_SIZE[S.size].b,supply:S.supply,count:S.count,seed},count:S.count});}
+function gmPreBuild(opts){}
+function gmAfterSpawn(opts){const S=specMode;if(!S||S.kind!=='gm')return;const G=S.gm;
+ const ai=ents.filter(e=>!e.isPlayer&&!e.isDummy);const keep=Math.max(2,Math.min(24,G.count||24));
+ if(ai.length>keep){const drop=ai.sort(()=>Math.random()-.5).slice(0,ai.length-keep);for(const e of drop){scene.remove(e.fig);ents.splice(ents.indexOf(e),1);}const ring=ents.filter(e=>!e.isPlayer&&!e.isDummy);ring.forEach((e,i)=>{const a=i/ring.length*6.283;e.x=Math.cos(a)*17;e.z=Math.sin(a)*17;e.y=H(e.x,e.z);e.dir=Math.atan2(-e.x,-e.z);e.tx=e.x;e.tz=e.z;});updateCount();}
+ if(G.supply==='sparse'){const near=items.filter(i=>Math.hypot(i.x,i.z)<26);near.sort(()=>Math.random()-.5).slice(0,Math.floor(near.length*.65)).forEach(i=>{scene.remove(i.m);items.splice(items.indexOf(i),1);});}
+ if(G.supply==='rich'){for(let i=0;i<18;i++){const a=rnd(0,6.28),r=rnd(4,12);addItem(pick(['sword','spear','knife','bow','axe','mace','food','drink','meds','throwknife']),Math.cos(a)*r,Math.sin(a)*r);}}
+ S.gm.border=GM_SIZE[G.size]?GM_SIZE[G.size].b:999;S.fx=[];S.rating=50;}
+function gmStep(dt){const S=specMode;if(!S||!S.fx)return;
+ for(let i=S.fx.length-1;i>=0;i--){const f=S.fx[i];f.t-=dt;
+  if(f.kind==='fire'){f.x+=f.vx*dt;f.z+=f.vz*dt;}if(f.kind==='mist'){f.x+=f.vx*dt;f.z+=f.vz*dt;f.r=Math.min(f.r+dt*.25,18);}
+  if(f.m){f.m.position.set(f.x,H(f.x,f.z)+(f.kind==='rock'?f.y:f.kind==='mist'?2:1.1),f.z);if(f.kind==='fire')f.m.scale.y=1+.25*Math.sin(time*9+i);if(f.kind==='mist'){f.m.scale.setScalar(f.r/10);}}
+  if(f.kind==='rock'){f.y=Math.max(0,f.y-dt*22);if(f.y<=0&&!f.hit){f.hit=1;for(const e of specAlive())if(Math.hypot(e.x-f.x,e.z-f.z)<2.6)envHurt(e,22,'a falling rock');}}
+  if(f.kind==='fire'||f.kind==='mist'){for(const e of specAlive()){const d=Math.hypot(e.x-f.x,e.z-f.z);if(d<f.r){envHurt(e,(f.kind==='fire'?14:6)*dt,f.kind==='fire'?'the fire':'the poison mist');if(!e._fleeT||e._fleeT<time){e._fleeT=time+1.5;const l=d||1;e.tx=e.x+(e.x-f.x)/l*20;e.tz=e.z+(e.z-f.z)/l*20;e.state='flee';}}}}
+  if(f.kind==='flood'&&f.t<=0){WL=f.wl0;if(water)water.position.y=WL;}
+  if(f.t<=0){if(f.m)scene.remove(f.m);S.fx.splice(i,1);}}
+ if(S.flood&&S.flood.t>0){S.flood.t-=dt;const k=Math.min(1,(18-S.flood.t)/3,S.flood.t/3);WL=S.flood.wl0+1.6*Math.max(0,k);if(water)water.position.y=WL;if(S.flood.t<=0){WL=S.flood.wl0;if(water)water.position.y=WL;S.flood=null;}}
+ if(S.weatherT>0)S.weatherT-=dt;if(S.shake>0)S.shake-=dt;}
+function envHurt(e,dmg,src){if(!e.alive||e.ghost)return;e.hp-=dmg;e.flash=.15;if(e.hp<=0){e.hp=0;kill(e,src);}}
+function gmFocus(){const S=specMode;return S.target&&S.target.alive?S.target:specHot()||specAlive()[0];}
+function gmMesh(kind,r){const col=kind==='fire'?0xff6a1a:kind==='mist'?0x6ad04a:0x6a5a4a;const m=new THREE.Mesh(kind==='rock'?new THREE.DodecahedronGeometry(.9):kind==='mist'?new THREE.SphereGeometry(10,14,10):new THREE.ConeGeometry(r*.9,2.6,8,1,true),new THREE.MeshBasicMaterial({color:col,transparent:kind!=='rock',opacity:kind==='fire'?.7:kind==='mist'?.28:1,depthWrite:kind==='rock',side:THREE.DoubleSide,fog:true}));scene.add(m);return m;}
+function gmEvent(k){const S=specMode;if(!S||S.kind!=='gm')return false;const E=GM_EVENTS.find(x=>x.k===k);if(!E)return false;if((S.cd[k]||0)>0){announce(`${E.n} is recharging (${Math.ceil(S.cd[k])}s).`);return false;}
+ const t=gmFocus();if(!t&&!['tod','night','weather','shrink'].includes(k))return false;S.cd[k]=E.cd;S.used=S.used||{};const rep=S.used[k]=(S.used[k]||0)+1;S.rating=Math.min(100,S.rating+E.r/Math.sqrt(rep));S.quietT=0;S.hl.push(`${fmtT(time)} — Gamemakers: ${E.n.replace(/^\S+\s/,'')}`);
+ if(k==='fire'){const a=Math.atan2(t.x,t.z)+Math.PI/2;const cx=t.x-Math.sin(a+Math.PI/2)*14,cz=t.z-Math.cos(a+Math.PI/2)*14;const vx=(t.x-cx)/14*1.6,vz=(t.z-cz)/14*1.6;for(let i=-4;i<=4;i++){const f={kind:'fire',x:cx+Math.sin(a)*i*3,z:cz+Math.cos(a)*i*3,r:2.4,t:22,vx,vz};f.m=gmMesh('fire',2.4);S.fx.push(f);}annAll('🔥 A wall of fire sweeps across the arena!');}
+ if(k==='mist'){const f={kind:'mist',x:t.x+rnd(-14,14),z:t.z+rnd(-14,14),r:10,t:28,vx:(t.x-0)/120,vz:(t.z-0)/120};f.vx=(t.x-f.x)/20;f.vz=(t.z-f.z)/20;f.m=gmMesh('mist',10);S.fx.push(f);annAll('☠ A green mist rolls in from the trees.');}
+ if(k==='flood'){if(!S.flood)S.flood={t:18,wl0:WL};annAll('🌊 The water is rising!');}
+ if(k==='mutt')releaseMutts();
+ if(k==='bear'){for(let i=0;i<12;i++){const a=rnd(0,6.28),r=rnd(18,26),x=t.x+Math.cos(a)*r,z=t.z+Math.sin(a)*r;if(inWater(x,z))continue;const b=makeAnimal('bear',x,z);b.target=t;b.angryT=time+40;break;}annAll('🐻 Something big is crashing through the brush.');}
+ if(k==='feast'){for(let i=0;i<10;i++){const a=rnd(0,6.28),r=rnd(2,7);addItem(pick(['food','drink','meds','bandages','sword','bow']),Math.cos(a)*r,Math.sin(a)*r);}for(const e of specAlive())if(Math.random()<.55){e.tx=rnd(-4,4);e.tz=rnd(-4,4);e.state='loot';}annAll('🍖 A feast at the Cornucopia — everything you need.');}
+ if(k==='weather'){S.weatherT=40;annAll('⛈ Thunder rolls over the arena. Visibility drops.');}
+ if(k==='tod'){time+=dayLen*.25;annAll('🌗 The sun lurches across the sky.');}
+ if(k==='night'){const p=(time/dayLen)%1;time+=((.6-p+1)%1)*dayLen;annAll('🌙 Night falls on command.');}
+ if(k==='shrink'){S.gm.border=Math.max(28,Math.min(S.gm.border,zoneR)*.72);annAll('⭕ The border is closing in!');}
+ if(k==='traps'){for(let i=0;i<5;i++){const a=rnd(0,6.28),r=rnd(3,9);try{spawnPlaceable(i%2?'spikepit':'beartrap',t.x+Math.cos(a)*r,t.z+Math.sin(a)*r,0,player);}catch(_){} }announce('🪤 Traps spring up from the ground.');}
+ if(k==='gift'){dropGift(t,{force:true});}
+ if(k==='quake'){S.shake=3;for(let i=0;i<10;i++){const f={kind:'rock',x:t.x+rnd(-12,12),z:t.z+rnd(-12,12),y:rnd(18,30),t:4};f.m=gmMesh('rock');S.fx.push(f);}for(const e of specAlive())if(Math.hypot(e.x-t.x,e.z-t.z)<35&&Math.random()<.5)envHurt(e,rnd(4,10),'the earthquake');annAll('🌋 The ground splits and the cliffs come down!');}
+ specPaint(true);return true;}
+function gmPaintPal(P,force){const S=specMode;if(!force&&P._t&&performance.now()-P._t<400)return;P._t=performance.now();
+ P.innerHTML=`<h4>⚡ Gamemaker controls</h4><div class="sub">Target: ${S.target?S.target.name+' (D'+S.target.d+')':'—'} · 📺 ${Math.round(S.rating)}</div><div class="pal">${GM_EVENTS.map((E,i)=>{const c=S.cd[E.k]||0;return `<button data-e="${E.k}" ${c>0?'disabled':''}>${E.n}${i<9&&!isTouch?`<small> · ${i+1}</small>`:''}${c>0?`<br><small>${Math.ceil(c)}s</small>`:''}<i class="cdb" style="width:${c>0?Math.round(c/E.cd*100):0}%"></i></button>`;}).join('')}</div>`;
+ P.querySelectorAll('[data-e]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();gmEvent(b.dataset.e);});}
+function gmPalKey(n){const E=GM_EVENTS[n-1];if(E)gmEvent(E.k);}
+{const b=$('mGm');if(b)b.onclick=()=>openGmSetup();}
 Object.assign(window.__game,{
  townNpcsList:()=>ents.filter(e=>e.townId).map(e=>({id:e.townId,name:e.name,role:e.townRole,x:+e.x.toFixed(1),z:+e.z.toFixed(1),vis:e.fig.visible})),
  townTalk:id=>{const e=ents.find(x=>x.townId===id);if(!e)return null;player.x=e.x+1.2;player.z=e.z;lifeOpenTalk(e);return {name:e.name,buttons:[...document.querySelectorAll('#lifeTalk .acts button')].map(b=>b.textContent)};},
