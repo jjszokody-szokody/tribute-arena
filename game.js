@@ -1228,7 +1228,7 @@ function redrawMinimapBg(){mk=MS/2/(R+8);const g=mmBg.getContext('2d'),img=g.cre
   else if(arenaId==='urban')c=h<WL?[40,80,100]:w.street>.5?[60,60,65]:w.ruins>.5?[120,110,95]:[90,90,88];
   else c=h<WL?[50,110,190]:w.high>.5?[130,125,115]:w.forest>.5?[30,80,35]:w.meadow>.5?[140,170,80]:w.ruins>.5?[180,160,120]:[70,120,55];
   img.data.set([...c,230],i);}g.putImageData(img,0,0);}
-function paintMap(ctx,size,{big=false}={}){if(!ctx)return;const c=size/2,sc=size/2/(R+8),lw=big?5:4,dot=big?9:6,cache=big?5:3,ruin=big?7:4,arr=big?16:11;
+function paintMap(ctx,size,{big=false}={}){if(!ctx)return;if(typeof homeMapOn==='function'&&homeMapOn()){homePaintMap(ctx,size,big);return;}const c=size/2,sc=size/2/(R+8),lw=big?5:4,dot=big?9:6,cache=big?5:3,ruin=big?7:4,arr=big?16:11;
  ctx.clearRect(0,0,size,size);ctx.save();ctx.beginPath();ctx.arc(c,c,c-2,0,7);ctx.clip();
  if(mmBg.width){ctx.drawImage(mmBg,0,0,MS,MS,0,0,size,size);}
  // lake / pond rings (water already in bg)
@@ -1255,7 +1255,8 @@ function paintMap(ctx,size,{big=false}={}){if(!ctx)return;const c=size/2,sc=size
  ctx.strokeStyle='#fff5';ctx.lineWidth=big?3:2;ctx.beginPath();ctx.arc(c,c,c-2,0,7);ctx.stroke();}
 function drawMinimap(){paintMap(mx,MS,{big:false});if(mapOpen)drawFullMap();}
 function drawFullMap(){if(!fx)return;paintMap(fx,FS,{big:true});
- const title=$('fmTitle');if(title)title.textContent=`${arena?arena.tag+' '+arena.name:'Arena'} · #${arenaCode(ARENA_SEED)}`;
+ const title=$('fmTitle');if(title)title.textContent=(typeof homeMapOn==='function'&&homeMapOn())?`District ${LIFE.d} · your home is marked 🏠`:`${arena?arena.tag+' '+arena.name:'Arena'} · #${arenaCode(ARENA_SEED)}`;
+ const leg=document.querySelector('#fullMap .fmLeg');if(leg)leg.textContent=(typeof homeMapOn==='function'&&homeMapOn())?'🏠 Your home · ▲ You · ▢ Houses · ● Townsfolk · ■ Places (Justice Hall, Market, Bakery, School…) · ┅ Fence':'✦ Cornucopia · 🏛 Ruins · 📦 Cache · ⛺ Camp · 🌳 Tree fort · 🚧 Fence · 🔴 Firestorm · ▲ You · ● Allies · 🪂 Gifts';
  const note=$('fmNote');if(note)note.textContent=NET.role?'Online: map is local only — match keeps running':'Tap map or ✕ to close · game paused';}
 function openFullMap(){if(!running||mapOpen)return;mapOpen=true;$('fullMap').classList.remove('hidden');
  if(document.pointerLockElement)document.exitPointerLock();
@@ -1304,7 +1305,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   fpArms.position.y=-.3+(player.speed>.5?Math.sin(time*11)*.012:0);}
  hudT-=dt;if(hudT<=0&&player){hudT=.2;$('hp').style.width=Math.max(0,player.hp/player.maxhp*100)+'%';$('hu').style.width=player.hunger+'%';$('th').style.width=player.thirst+'%';sponsorHud();if($('favor'))$('favor').style.width=Math.max(0,Math.min(100,player.favor||0))+'%';
   $('weap').textContent='Weapon: '+WEAPONS[player.weapon].n+(player.ammo?` · ${player.ammo}`:'')+(player.blocking?' · 🛡':'')+((player.bag||[]).length?` · +${player.bag.length} in bag`:'');{const tb=$('throwBtn');if(tb)tb.style.visibility=THROWABLE.has(player.weapon)&&player.alive?'visible':'hidden';}{let inv=`🪵 Wood ${player.wood||0}  ·  🍖 Raw ${player.meat||0}`;if(player.jerky)inv+=`  ·  🥩 Jerky ${player.jerky}`;if((player.cloth||0)>0)inv+=`  ·  🩹 Cloth ${player.cloth}`;if((player.scrap||0)>0)inv+=`  ·  ⚙ Scrap ${player.scrap}`;if((player.charcoal||0)>0)inv+=`  ·  ⬛ Char ${player.charcoal}`;if((player.resin||0)>0)inv+=`  ·  🟤 Resin ${player.resin}`;if((player.fiber||0)>0)inv+=`  ·  🌾 Fiber ${player.fiber}`;if((player.hide||0)>0)inv+=`  ·  🟫 Hide ${player.hide}`;if((player.rope||0)>0)inv+=`  ·  🪢 Rope ${player.rope}`;if((player.torchUntil||0)>time)inv+=`  ·  🔥 Torch`;if(player.poisonCoat)inv+=`  ·  ☠ Poison`;if(player.heldPlace)inv+=`  ·  📦 ${PLACE_LABEL[player.heldPlace.kind]||player.heldPlace.kind}`;$('inv').textContent=inv;}$('dayl').textContent=`${practice?'Practice · ':''}${arena?arena.tag+' ':''}#${arenaCode(ARENA_SEED)} · Day ${Math.floor(time/dayLen)+1} · ${isNight()?'Night 🌙':'Day ☀'}${hazActive?(arenaId==='desert'?' · 🌪':arenaId==='tundra'?' · ❄':''):''} · ${Math.round(fpsNow)} fps${NET.role==='client'?` · ping ${NET.ping|0}ms`:NET.role==='host'?` · hosting ${NET.conns.length}`:''}`;
-  $('zonename').textContent=zoneName(player.x,player.z);drawMinimap();
+  $('zonename').textContent=zoneName(player.x,player.z);drawMinimap();if(typeof homeMarkStep==='function')homeMarkStep();
   let near=items.some(it=>Math.hypot(it.x-player.x,it.z-player.z)<2.6);const nearGift=running&&player&&gifts.some(g=>g.landed&&!g.opened&&Math.hypot(g.x-player.x,g.z-player.z)<2.8);const climbP=running&&player&&!player.climbing&&findClimb(player,true);
   const nearPlace=running&&player&&!placeMode&&nearestPickablePlace(player);const nearCampG=running&&player&&!placeMode&&nearestCampPickup(player);const held=player&&player.heldPlace;
   $('hint').textContent=specMode?'':(lifeMode||lifeScene==='train')?lifeHint():placeMode?(isTouch?'Tap to place · GRAB cancel pack':'Click to place · Esc packs item'):nearGift?(isTouch?'Tap GRAB — sponsor gift':'Press E — open sponsor gift'):player&&player.climbing?(isTouch?'Up to top out · JUMP near lip':'W/S climb · Space near top to mantle'):climbP?(isTouch?'JUMP to climb':'Space / JUMP to climb'):nearPlace?(isTouch?`Tap GRAB — pick up ${PLACE_LABEL[nearPlace.kind]||'item'}`:`Press E — pick up ${PLACE_LABEL[nearPlace.kind]||'item'}`):nearCampG?(isTouch?`Tap GRAB — pack ${PLACE_LABEL[nearCampG.kind]}`:`Press E — pack ${PLACE_LABEL[nearCampG.kind]}`):held?(isTouch?`Tap GRAB — place ${PLACE_LABEL[held.kind]}`:`Press E — place ${PLACE_LABEL[held.kind]}`):running&&near?(isTouch?'Tap GRAB to pick up':'Press E to pick up'):running&&nearWater(player)?(isTouch?'Tap GRAB to drink':'Press E to drink'):(!isTouch&&running&&document.pointerLockElement!==cv?'Click to lock mouse':'');updateAllyUI();}
@@ -1436,7 +1437,7 @@ $('fullMap')&&$('fullMap').addEventListener('click',ev=>{if(ev.target===$('fullM
 addEventListener('keydown',e=>{if(!running)return;if(e.code==='KeyM')toggleFullMap();if((e.code==='Escape'||e.code==='KeyP')&&mapOpen){e.preventDefault();closeFullMap();}});
 const TUT=[['move','Move: '+(isTouch?'drag the left joystick':'W A S D or arrow keys')+(isTouch?'':'. Open <b>Keys</b> (bottom-right) anytime for the full shortcut list')],['look','Look around: '+(isTouch?'drag the right joystick':'move the mouse (click to lock it)')],['hit','Attack: '+(isTouch?'tap ATK':'left click')+' — hit a straw dummy to the east'],
  ['jump','Jump: '+(isTouch?'tap JUMP':'Space')+' — face a tree, rock, or wall and press Space to climb; keep pushing up (or Space near the lip) to mantle on top'],['grab','Grab: '+(isTouch?'tap GRAB':'press E')+' near weapons and food, or at water to drink'],['cam','Camera: '+(isTouch?'tap CAM':'press V')+' to switch first/third person'],
- ['ally','Allies: walk up to a sparring tribute and '+(isTouch?'tap 🤝 ALLY':'press F')+'. Give orders in the Allies panel'+(isTouch?'':' (1 follow / 2 hold / 3 scavenge)')],['map','Minimap (top right): '+(isTouch?'tap':'click or press M for')+' fullscreen map. White arrow = you, gold = Cornucopia, red = firestorm, green = allies. Pause with II'+(isTouch?'':' / Esc / P')+'.'+(isTouch?'':' Desktop: C camp · G AID · B/Shift block.')]];
+ ['ally','Allies: walk up to a sparring tribute and '+(isTouch?'tap 🤝 ALLY':'press F')+'. Give orders in the Allies panel'+(isTouch?'':' (1 follow / 2 hold / 3 scavenge)')],['map','Minimap (top right): '+(isTouch?'tap':'click or press M for')+' fullscreen map. White arrow = you, gold = Cornucopia, red = firestorm, green = allies. In your district the minimap shows the town, follows you, and marks 🏠 your home in pink (a pink arrow at the edge points to it when it is off the map). Pause with II'+(isTouch?'':' / Esc / P')+'.'+(isTouch?'':' Desktop: C camp · G AID · B/Shift block.')]];
 let tutI=-1;function startTutorial(){tutI=0;showTut();}
 function showTut(){if(tutI<0||tutI>=TUT.length){$('tut').classList.add('hidden');tutI=-1;return;}$('tut').classList.remove('hidden');$('tutText').innerHTML=`<b>Step ${tutI+1}/${TUT.length}</b><br>${TUT[tutI][1]}`;$('tutNext').textContent=tutI===TUT.length-1?'Done':'Next';}
 function tutEvent(k){if(tutI>=0&&TUT[tutI][0]===k){tutI++;setTimeout(showTut,400);}}
@@ -2889,6 +2890,7 @@ function decorateLifeHub(){if(lifeHubG)scene.remove(lifeHubG);const g=new THREE.
  const trunks=[],crowns=[];for(let i=0;i<70;i++){const x=rnd(-80,80),z=rnd(-115,-68);if(Math.abs(x)<3&&z>-75)continue;const s=rnd(.8,1.4);townBox(trunks,x,H(x,z)+1.4*s,z,.35*s,2.8*s,.35*s,0x5a3a20);crowns.push({x,y:H(x,z)+3.6*s,z,w:1.6*s,h:3.4*s,d:1.6*s,col:pick([0x2d5a30,0x3a6a34,0x2a4a2c])});obstacles.push({x,z,r:.4*s,b:4,climb:1,h:4.6*s,canopy:1.2*s});}
  instBoxes(g,trunks,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9}),true);instRoofs(g,crowns,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.85}));
  Math.random=_realRandom;
+ if(typeof homeMarkBuild==='function')homeMarkBuild();
  scene.add(g);worldExtras.push(g);buildGrid();
  const H0d=homeH?[homeH.x,homeH.z+homeH.face*3.4]:[-30,23.4];
  LIFE.spots=[{id:'home',x:LIFE.victor?46:H0d[0],z:LIFE.victor?-4:H0d[1],r:3.2,label:LIFE.victor?"enter the victor's house":'enter home',title:LIFE.victor?"Victor's house":'Home'},
@@ -3316,3 +3318,93 @@ Object.assign(window.__game,{
 });
 Object.assign(window.__game,{gmEvent:k=>gmEvent(k),openGmSetup:()=>{openGmSetup();return !!$('gmSetup');},gmGo:o=>gmGo(o),gmState:()=>specMode&&specMode.kind==='gm'?{rating:Math.round(specMode.rating),cd:{...specMode.cd},fx:specMode.fx.length,border:Math.round(specMode.gm.border),zoneR:Math.round(zoneR),count:specAlive().length,WL:+WL.toFixed(2),hl:specMode.hl.length}:null,
  gmSetupClick:(g,v)=>{const b=document.querySelector(`#gmSetup [data-g="${g}"][data-v="${v}"]`);if(b){b.click();return true;}return false;}});
+// ---- home marker: your family house on the district map + in the world ----
+let homeMark=null,homeArrowInfo=null;
+function homeMapOn(){return !!(lifeMode&&!lifeArena&&lifeScene==='hub'&&LIFE&&LIFE.spots&&LIFE.spots[0]&&LIFE.spots[0].id==='home'&&running);}
+function homeSpot(){const h=homeHouse(),f=h.face||1;return {x:h.victor?46:h.x,z:h.victor?-4:h.z+f*3.4};}
+function homeHouse(){if(LIFE.victor)return {x:46,z:-8,face:1,victor:1};const T=townGen();const h=T.houses.find(q=>q.id==='home')||T.houses.reduce((b,q)=>Math.hypot(q.x+30,q.z-20)<Math.hypot(b.x+30,b.z-20)?q:b,T.houses[0]);return h||{x:-30,z:20,face:1};}
+function homeSurname(){return LIFE.surname||(LIFE.name||'').split(' ').slice(1).join(' ')||'Family';}
+function homeSignText(){return (LIFE.victor?"Victor's house · ":'')+'The '+homeSurname()+(homeSurname().endsWith('s')?"'":"'s");}
+function homeSprite(text,fg,bg,border,w,h,px){const c=document.createElement('canvas');c.width=384;c.height=96;const x=c.getContext('2d');
+ x.fillStyle=bg;x.strokeStyle=border;x.lineWidth=8;x.beginPath();if(x.roundRect)x.roundRect(6,6,372,84,18);else x.rect(6,6,372,84);x.fill();x.stroke();
+ let fs=px||52;x.font=`bold ${fs}px system-ui`;while(x.measureText(text).width>340&&fs>18){fs-=2;x.font=`bold ${fs}px system-ui`;}
+ x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.fillText(text,192,50);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthWrite:false,transparent:true}));s.scale.set(w,h,1);return s;}
+function homeMarkBuild(){const g=lifeHubG;if(!g||!homeMapOn()&&!(lifeMode&&lifeScene==='hub'))return;homeMark=null;
+ const h=homeHouse(),Y=FLATY,f=h.face||1,dz=h.victor?3.5:3.3;
+ const doorZ=h.z+f*dz;
+ // family name sign on a post beside the door
+ const px=h.x+1.7,pz=doorZ+f*.7;
+ const post=new THREE.Mesh(new THREE.CylinderGeometry(.06,.07,2.2,6),new THREE.MeshStandardMaterial({color:0x4a3320,roughness:.9}));post.position.set(px,Y+1.1,pz);post.castShadow=true;g.add(post);
+ const sign=homeSprite(homeSignText(),'#fff4d6','rgba(40,24,12,.92)','#ff5fd2',2.3,.58,50);sign.position.set(px,Y+2.45,pz);g.add(sign);
+ // soft glow at the door (stronger when you are far away) + tall beacon
+ const glow=new THREE.Mesh(new THREE.SphereGeometry(.55,14,10),new THREE.MeshBasicMaterial({color:0xff6fdd,transparent:true,opacity:.5,depthWrite:false}));glow.position.set(h.x,Y+1.4,doorZ+f*.35);g.add(glow);
+ const halo=new THREE.Mesh(new THREE.RingGeometry(.7,1.05,28),new THREE.MeshBasicMaterial({color:0xff6fdd,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false}));halo.rotation.x=-Math.PI/2;halo.position.set(h.x,Y+.05,doorZ+f*1.2);g.add(halo);
+ const beam=new THREE.Group();const bcol=new THREE.Color(1,.36,.86);for(const [r0,r1,op] of [[.3,.55,.7],[.75,1.2,.28]]){const m=new THREE.Mesh(new THREE.CylinderGeometry(r0,r1,70,14,1,true),new THREE.MeshBasicMaterial({color:bcol,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide,fog:false}));m.userData.k=op;beam.add(m);}beam.position.set(h.x,Y+35,h.z);g.add(beam);
+ const top=homeSprite('🏠 Home','#3a0a2c','rgba(255,120,220,.95)','#ffffff',3.2,.8,56);top.position.set(h.x,Y+11,h.z);top.material.depthTest=false;top.material.fog=false;top.renderOrder=5;g.add(top);
+ homeMark={g,glow,halo,beam,top,x:h.x,z:h.z,doorZ};}
+function homeMarkStep(){const M=homeMark;if(!M||!player||!homeMapOn())return;if(!M.beam.parent){homeMark=null;return;}
+ const d=Math.hypot(player.x-M.x,player.z-M.z),t=performance.now()/1000,pulse=.5+.5*Math.sin(t*2.4);
+ const far=THREE.MathUtils.clamp((d-10)/25,0,1);
+ for(const m of M.beam.children)m.material.opacity=m.userData.k*(.35+far*(.65+.15*pulse));M.top.material.opacity=.55+far*.45;
+ M.glow.material.opacity=.3+far*(.35+.2*pulse);M.halo.material.opacity=.2+far*(.3+.25*pulse);
+ const sc=1+pulse*.12*far;M.halo.scale.set(sc,sc,1);}
+function homeMapLabel(ctx,txt,x,y,size,big,fg,bg){const fs=Math.round(size*(big?.026:.062));ctx.font=`bold ${fs}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';
+ const w=ctx.measureText(txt).width+fs*.7,h=fs*1.35;ctx.fillStyle=bg;ctx.strokeStyle=fg;ctx.lineWidth=big?2.5:1.8;
+ ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x-w/2,y-h/2,w,h,h/2);else ctx.rect(x-w/2,y-h/2,w,h);ctx.fill();ctx.stroke();ctx.fillStyle=fg;ctx.fillText(txt,x,y+fs*.05);return h;}
+function homeIcon(ctx,x,y,s,pulse){ // magenta house icon with glow
+ ctx.save();ctx.translate(x,y);ctx.shadowColor='#ff5fd2';ctx.shadowBlur=s*(1.2+pulse);
+ ctx.fillStyle='#ff4fd0';ctx.strokeStyle='#fff';ctx.lineWidth=Math.max(1.5,s*.16);
+ ctx.beginPath();ctx.moveTo(-s*1.15,-s*.05);ctx.lineTo(0,-s*1.05);ctx.lineTo(s*1.15,-s*.05);ctx.closePath();ctx.fill();ctx.stroke();
+ ctx.fillRect(-s*.8,-s*.05,s*1.6,s*.95);ctx.strokeRect(-s*.8,-s*.05,s*1.6,s*.95);
+ ctx.shadowBlur=0;ctx.fillStyle='#fff6c8';ctx.fillRect(-s*.22,s*.3,s*.44,s*.6);ctx.restore();}
+function homePaintMap(ctx,size,big){const c=size/2;const hs=homeSpot();
+ const sc=big?size/(big?190:1):size/(2*62);
+ const cx=big?0:player.x,cz=big?0:player.z;
+ const X=x=>c+(x-cx)*sc,Z=z=>c+(z-cz)*sc;
+ ctx.clearRect(0,0,size,size);ctx.save();ctx.beginPath();ctx.arc(c,c,c-2,0,7);ctx.clip();
+ // ground + woods beyond the fence
+ ctx.fillStyle='#5f7f3e';ctx.fillRect(0,0,size,size);
+ ctx.fillStyle='#2f5230';ctx.fillRect(0,Z(-62),size,size);
+ // streets
+ ctx.fillStyle='#b9ad93';for(const z of[0,26.5,52.5,-26.5,-52])ctx.fillRect(0,Z(z)-3*sc,size,6*sc);
+ for(const x of[0,-34,34])ctx.fillRect(X(x)-3*sc,0,6*sc,size);
+ ctx.fillStyle='#cfc4a8';ctx.beginPath();ctx.arc(X(0),Z(0),14*sc,0,7);ctx.fill();
+ // fence line
+ ctx.strokeStyle='#6a4a2a';ctx.lineWidth=big?4:2.5;ctx.setLineDash([big?10:6,big?6:4]);ctx.beginPath();ctx.moveTo(0,Z(-62));ctx.lineTo(size,Z(-62));ctx.stroke();ctx.setLineDash([]);
+ // houses
+ const T=townGen();const hw=big?11:7;
+ for(const h of T.houses){if(h.id==='home'&&!LIFE.victor)continue;ctx.fillStyle='#8a6a48';ctx.strokeStyle='#3a2a1a';ctx.lineWidth=1;ctx.fillRect(X(h.x)-hw/2,Z(h.z)-hw/2,hw,hw);ctx.strokeRect(X(h.x)-hw/2,Z(h.z)-hw/2,hw,hw);}
+ if(LIFE.victor)for(let i=1;i<5;i++){const x=46+(i%3)*9,z=-8+Math.floor(i/3)*16;ctx.fillStyle='#d8c8a0';ctx.fillRect(X(x)-hw*.7,Z(z)-hw*.6,hw*1.4,hw*1.2);}
+ // key places
+ const spots=LIFE.spots;const places=[];
+ const add=(id,label,col)=>{const s=spots.find(q=>q.id===id);if(s)places.push({x:s.x,z:s.z,label,col});};
+ add('hall','Justice Hall','#e8e0d0');add('market','Market','#f0b040');add('work','Work','#9ab0c0');add('fence','Fence','#c8a070');
+ places.push({x:-17,z:7,label:'Bakery',col:'#e0a860'},{x:17,z:7,label:'Merchant',col:'#c8b890'},{x:-17,z:-9,label:'School',col:'#b090d0'});
+ for(const p of places){ctx.fillStyle=p.col;ctx.strokeStyle='#000a';ctx.lineWidth=1.2;const r=big?8:4.5;ctx.beginPath();ctx.rect(X(p.x)-r,Z(p.z)-r,r*2,r*2);ctx.fill();ctx.stroke();}
+ // townsfolk
+ for(const e of ents){if(e===player||!e.alive||!(e.townId||e.lifeId))continue;ctx.fillStyle=e.lifeId?'#ffe08a':'#f4f4f4';ctx.beginPath();ctx.arc(X(e.x),Z(e.z),big?4.5:2.6,0,7);ctx.fill();}
+ // labels for key places (full map always; minimap only if inside)
+ for(const p of places){if(!big)continue;const x=X(p.x),z=Z(p.z);
+  const fs=Math.round(size*(big?.024:.05));ctx.font=`bold ${fs}px system-ui`;ctx.textAlign='center';ctx.textBaseline='top';ctx.lineWidth=3;ctx.strokeStyle='#000a';ctx.strokeText(p.label,x,z+(big?10:6));ctx.fillStyle='#fff';ctx.fillText(p.label,x,z+(big?10:6));}
+ // your home
+ const t=performance.now()/1000,pulse=.5+.5*Math.sin(t*3);
+ const hx=X(hs.x),hz=Z(hs.z),hd=Math.hypot(hx-c,hz-c),edge=c-(big?26:20);
+ homeArrowInfo=null;
+ if(hd<=edge){homeIcon(ctx,hx,hz,big?15:10,pulse);const lh=big?size*.04:size*.085;homeMapLabel(ctx,'Home',hx,hz-(big?24:17)-lh*.2,size,big,'#fff','rgba(150,10,110,.92)');}
+ else{const a=Math.atan2(hz-c,hx-c),ax=c+Math.cos(a)*(c-(big?22:15)),az=c+Math.sin(a)*(c-(big?22:15));
+  ctx.save();ctx.translate(ax,az);ctx.rotate(a);const s=big?22:15;ctx.fillStyle='#ff4fd0';ctx.strokeStyle='#fff';ctx.lineWidth=big?3:2;ctx.beginPath();ctx.moveTo(s,0);ctx.lineTo(-s*.6,s*.75);ctx.lineTo(-s*.25,0);ctx.lineTo(-s*.6,-s*.75);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+  const lx=c+Math.cos(a)*(c-(big?70:48)),lz=c+Math.sin(a)*(c-(big?70:48));homeMapLabel(ctx,'Home',lx,lz,size,big,'#fff','rgba(150,10,110,.92)');
+  homeArrowInfo={angle:a};}
+ // you
+ if(player){const px=X(player.x),pz=Z(player.z),d=player.dir,arr=big?18:12;ctx.save();ctx.translate(px,pz);ctx.rotate(-d+Math.PI);ctx.fillStyle='#fff';ctx.strokeStyle='#000';ctx.lineWidth=big?2.5:2;
+  ctx.beginPath();ctx.moveTo(0,-arr);ctx.lineTo(arr*.55,arr*.7);ctx.lineTo(0,arr*.35);ctx.lineTo(-arr*.55,arr*.7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
+ ctx.restore();
+ ctx.fillStyle='#fff';ctx.font=`bold ${Math.round(size*.09)}px system-ui`;ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText('N',c,size*.035);
+ ctx.strokeStyle='#fff5';ctx.lineWidth=big?3:2;ctx.beginPath();ctx.arc(c,c,c-2,0,7);ctx.stroke();}
+Object.assign(window.__game,{homeInfo:()=>{const s=homeSpot();return {on:homeMapOn(),x:s.x,z:s.z,house:homeHouse(),sign:homeSignText(),mark:!!(homeMark&&homeMark.beam.parent),beamOp:homeMark?+homeMark.beam.children[0].material.opacity.toFixed(2):null,arrow:homeArrowInfo};},
+ openMap:()=>{openFullMap();return mapOpen;}});
+Object.assign(window.__game,{faceTo:(tx,tz)=>{const p=window.__game.player;const vx=tx-p.x,vz=tz-p.z;yaw=Math.atan2(-vx,-vz);p.dir=yaw+Math.PI;},
+ homeObjs:()=>{const M=homeMark;if(!M)return null;return M.g.children.filter(o=>o.isSprite||o===M.beam||o===M.glow).map(o=>({t:o.type,p:o.position.toArray().map(v=>+v.toFixed(1)),vis:o.visible,op:+(o.material.opacity).toFixed(2)}));},
+ homeScreen:()=>{const M=homeMark;if(!M)return null;const v=new THREE.Vector3(M.x,FLATY+11,M.z).project(camera);return [+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
+Object.assign(window.__game,{homeTown:()=>({hs:townGen().houses.map(h=>[h.x,h.z,h.face,h.id||'']),spots:LIFE.spots.map(s=>[s.id,s.x,s.z])})});
