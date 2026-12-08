@@ -3325,10 +3325,10 @@ function homeSpot(){const h=homeHouse(),f=h.face||1;return {x:h.victor?46:h.x,z:
 function homeHouse(){if(LIFE.victor)return {x:46,z:-8,face:1,victor:1};const T=townGen();const h=T.houses.find(q=>q.id==='home')||T.houses.reduce((b,q)=>Math.hypot(q.x+30,q.z-20)<Math.hypot(b.x+30,b.z-20)?q:b,T.houses[0]);return h||{x:-30,z:20,face:1};}
 function homeSurname(){return LIFE.surname||(LIFE.name||'').split(' ').slice(1).join(' ')||'Family';}
 function homeSignText(){return (LIFE.victor?"Victor's house · ":'')+'The '+homeSurname()+(homeSurname().endsWith('s')?"'":"'s");}
-function homeSprite(text,fg,bg,border,w,h,px){const c=document.createElement('canvas');c.width=384;c.height=96;const x=c.getContext('2d');
+function homeSprite(text,fg,bg,border,w,h,px,outline){const c=document.createElement('canvas');c.width=384;c.height=96;const x=c.getContext('2d');
  x.fillStyle=bg;x.strokeStyle=border;x.lineWidth=8;x.beginPath();if(x.roundRect)x.roundRect(6,6,372,84,18);else x.rect(6,6,372,84);x.fill();x.stroke();
  let fs=px||52;x.font=`bold ${fs}px system-ui`;while(x.measureText(text).width>340&&fs>18){fs-=2;x.font=`bold ${fs}px system-ui`;}
- x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.fillText(text,192,50);
+ x.textAlign='center';x.textBaseline='middle';if(outline){x.lineJoin='round';x.lineWidth=12;x.strokeStyle=outline;x.strokeText(text,192,50);}x.fillStyle=fg;x.fillText(text,192,50);
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthWrite:false,transparent:true}));s.scale.set(w,h,1);return s;}
 function homeMarkBuild(){const g=lifeHubG;if(!g||!homeMapOn()&&!(lifeMode&&lifeScene==='hub'))return;homeMark=null;
  const h=homeHouse(),Y=FLATY,f=h.face||1,dz=h.victor?3.5:3.3;
@@ -3341,7 +3341,7 @@ function homeMarkBuild(){const g=lifeHubG;if(!g||!homeMapOn()&&!(lifeMode&&lifeS
  const glow=new THREE.Mesh(new THREE.SphereGeometry(.55,14,10),new THREE.MeshBasicMaterial({color:0xff6fdd,transparent:true,opacity:.5,depthWrite:false}));glow.position.set(h.x,Y+1.4,doorZ+f*.35);g.add(glow);
  const halo=new THREE.Mesh(new THREE.RingGeometry(.7,1.05,28),new THREE.MeshBasicMaterial({color:0xff6fdd,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false}));halo.rotation.x=-Math.PI/2;halo.position.set(h.x,Y+.05,doorZ+f*1.2);g.add(halo);
  const beam=new THREE.Group();const bcol=new THREE.Color(1,.36,.86);for(const [r0,r1,op] of [[.3,.55,.7],[.75,1.2,.28]]){const m=new THREE.Mesh(new THREE.CylinderGeometry(r0,r1,70,14,1,true),new THREE.MeshBasicMaterial({color:bcol,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide,fog:false}));m.userData.k=op;beam.add(m);}beam.position.set(h.x,Y+35,h.z);g.add(beam);
- const top=homeSprite('🏠 Home','#3a0a2c','rgba(255,120,220,.95)','#ffffff',3.2,.8,56);top.position.set(h.x,Y+11,h.z);top.material.depthTest=false;top.material.fog=false;top.renderOrder=5;g.add(top);
+ const top=homeSprite('🏠 Home','#ffffff','rgba(46,6,36,.96)','#ff7fe0',3.2,.8,58,'#1a0214');top.position.set(h.x,Y+11,h.z);top.material.depthTest=false;top.material.fog=false;top.renderOrder=5;g.add(top);
  homeMark={g,glow,halo,beam,top,x:h.x,z:h.z,doorZ};}
 function homeMarkStep(){const M=homeMark;if(!M||!player||!homeMapOn())return;if(!M.beam.parent){homeMark=null;return;}
  const d=Math.hypot(player.x-M.x,player.z-M.z),t=performance.now()/1000,pulse=.5+.5*Math.sin(t*2.4);
@@ -3384,9 +3384,15 @@ function homePaintMap(ctx,size,big){const c=size/2;const hs=homeSpot();
  for(const p of places){ctx.fillStyle=p.col;ctx.strokeStyle='#000a';ctx.lineWidth=1.2;const r=big?8:4.5;ctx.beginPath();ctx.rect(X(p.x)-r,Z(p.z)-r,r*2,r*2);ctx.fill();ctx.stroke();}
  // townsfolk
  for(const e of ents){if(e===player||!e.alive||!(e.townId||e.lifeId))continue;ctx.fillStyle=e.lifeId?'#ffe08a':'#f4f4f4';ctx.beginPath();ctx.arc(X(e.x),Z(e.z),big?4.5:2.6,0,7);ctx.fill();}
- // labels for key places (full map always; minimap only if inside)
- for(const p of places){if(!big)continue;const x=X(p.x),z=Z(p.z);
-  const fs=Math.round(size*(big?.024:.05));ctx.font=`bold ${fs}px system-ui`;ctx.textAlign='center';ctx.textBaseline='top';ctx.lineWidth=3;ctx.strokeStyle='#000a';ctx.strokeText(p.label,x,z+(big?10:6));ctx.fillStyle='#fff';ctx.fillText(p.label,x,z+(big?10:6));}
+ // labels for key places (full map only) with simple collision avoidance
+ if(big){const fs=Math.round(size*.022);ctx.font=`bold ${fs}px system-ui`;ctx.textAlign='center';ctx.textBaseline='top';
+  const placed=[];const homeLbl={x:X(homeSpot().x),y:Z(homeSpot().z)-(big?24:17)-size*.04*.2-size*.02,w:size*.11,h:size*.04};placed.push(homeLbl);
+  const hit=(a,b)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+3&&Math.abs(a.y+a.h/2-(b.y+b.h/2))<(a.h+b.h)/2+3;
+  for(const p of places){const x=X(p.x),z=Z(p.z),w=ctx.measureText(p.label).width,h=fs*1.15;let y=z+10,best=null;
+   for(const dy of [0,h+6,-(h+18),2*(h+6),-(2*h+30)]){const cand={x,y:z+10+dy,w,h};if(!placed.some(q=>hit(cand,q))){best=cand;break;}}
+   if(!best){for(const dx of [w*.6+8,-w*.6-8]){const cand={x:x+dx,y:z+10,w,h};if(!placed.some(q=>hit(cand,q))){best=cand;break;}}}
+   best=best||{x,y:z+10,w,h};placed.push(best);
+   ctx.lineWidth=4;ctx.strokeStyle='#000b';ctx.strokeText(p.label,best.x,best.y);ctx.fillStyle='#fff';ctx.fillText(p.label,best.x,best.y);}}
  // your home
  const t=performance.now()/1000,pulse=.5+.5*Math.sin(t*3);
  const hx=X(hs.x),hz=Z(hs.z),hd=Math.hypot(hx-c,hz-c),edge=c-(big?26:20);
